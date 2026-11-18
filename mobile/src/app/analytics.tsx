@@ -15,9 +15,17 @@ import { borrowerHelper } from "@/db-helpers/borrowers";
 import { loanHelper } from "@/db-helpers/loans";
 import { paymentHelper } from "@/db-helpers/payments";
 import { Borrower, Loan, Payment } from "@/types/database";
-import { formatPHP } from "@/services/interest/calculateInterest";
+import {
+  calculateTotalChargeMinor,
+  formatPHP,
+} from "@/services/interest/calculateInterest";
 import { calculateLoanBalance } from "@/services/balance/calculateBalance";
 import { Frog } from "@/components/frog";
+import { RollingNumber } from "@/components/rolling-number";
+import {
+  MonthlyBarChart,
+  MonthlyChartPoint,
+} from "@/components/monthly-bar-chart";
 import DashboardBg from "@/assets/images/DASHBOARD_BG.svg";
 import PautangBaiLogo from "@/assets/images/PAUTANGBAI_LOGO.svg";
 
@@ -131,6 +139,71 @@ export default function AnalyticsScreen() {
         )
       : 0;
 
+  // Build last 6 months chart data (Lent vs Tubo Nadawat)
+  const MONTH_LABELS = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+  ];
+  const now = new Date();
+  const monthBuckets = new Map<string, MonthlyChartPoint>();
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const monthKey = `${yyyy}-${mm}`;
+    monthBuckets.set(monthKey, {
+      monthKey,
+      label: MONTH_LABELS[d.getMonth()],
+      lentMinor: 0,
+      profitMinor: 0,
+    });
+  }
+
+  validLoans.forEach((loan) => {
+    const loanMonthKey = loan.loan_date?.slice(0, 7);
+    if (loanMonthKey && monthBuckets.has(loanMonthKey)) {
+      monthBuckets.get(loanMonthKey)!.lentMinor += loan.principal_minor;
+    }
+
+    const interestMinor = calculateTotalChargeMinor({
+      principalMinor: loan.principal_minor,
+      interestType: loan.interest_type,
+      fixedChargeMinor: loan.fixed_charge_minor,
+      interestRate: loan.interest_rate,
+    });
+    if (interestMinor <= 0) return;
+
+    const loanPayments = payments
+      .filter((p) => p.loan_id === loan.id && !p.deleted_at)
+      .sort((a, b) => {
+        const cmp = a.payment_date.localeCompare(b.payment_date);
+        return cmp !== 0 ? cmp : a.created_at.localeCompare(b.created_at);
+      });
+
+    let remainingInterest = interestMinor;
+    for (const p of loanPayments) {
+      if (remainingInterest <= 0) break;
+      const interestPart = Math.min(p.amount_minor, remainingInterest);
+      remainingInterest -= interestPart;
+      const payMonthKey = p.payment_date?.slice(0, 7);
+      if (payMonthKey && monthBuckets.has(payMonthKey)) {
+        monthBuckets.get(payMonthKey)!.profitMinor += interestPart;
+      }
+    }
+  });
+
+  const monthlyChartData = Array.from(monthBuckets.values());
+
   return (
     <View className="flex-1 bg-paper">
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -212,13 +285,10 @@ export default function AnalyticsScreen() {
                 <Text className="text-mint/80 text-[11px] font-extrabold tracking-widest uppercase mb-1">
                   Tubo Nadawat (Profit Collected)
                 </Text>
-                <Text
+                <RollingNumber
+                  value={totalInterestEarnedMinor}
                   className="text-white text-3xl font-black tracking-tight"
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                >
-                  {formatPHP(totalInterestEarnedMinor)}
-                </Text>
+                />
                 <Text className="text-slate-300 text-xs font-medium mt-1">
                   Cash profit already received in your hand
                 </Text>
@@ -249,12 +319,10 @@ export default function AnalyticsScreen() {
                 <Text className="text-mint text-[11px] font-semibold mb-0.5">
                   Tubo Paabuton
                 </Text>
-                <Text
-                  style={{ fontVariant: ["tabular-nums"] }}
+                <RollingNumber
+                  value={uncollectedInterestMinor}
                   className="text-emerald-400 text-base font-bold"
-                >
-                  {formatPHP(uncollectedInterestMinor)}
-                </Text>
+                />
                 <Text className="text-[10px] text-slate-300">
                   pending collection
                 </Text>
@@ -271,13 +339,10 @@ export default function AnalyticsScreen() {
                   Total Nadawat
                 </Text>
               </View>
-              <Text
-                style={{ fontVariant: ["tabular-nums"] }}
+              <RollingNumber
+                value={totalPaidMinor}
                 className="text-lg font-black text-forest-900"
-                numberOfLines={1}
-              >
-                {formatPHP(totalPaidMinor)}
-              </Text>
+              />
               <Text className="text-[10px] text-slate-500 mt-0.5">
                 Principal + tubo collected
               </Text>
@@ -290,18 +355,18 @@ export default function AnalyticsScreen() {
                   Total Kobrahonon
                 </Text>
               </View>
-              <Text
-                style={{ fontVariant: ["tabular-nums"] }}
+              <RollingNumber
+                value={totalRemainingBalanceMinor}
                 className="text-lg font-black text-ink"
-                numberOfLines={1}
-              >
-                {formatPHP(totalRemainingBalanceMinor)}
-              </Text>
+              />
               <Text className="text-[10px] text-slate-500 mt-0.5">
                 Remaining debt in field
               </Text>
             </View>
           </View>
+
+          {/* Monthly Trend Bar Chart */}
+          <MonthlyBarChart data={monthlyChartData} />
 
           {/* Puhunan (Capital) Health Card */}
           <View className="rounded-3xl p-5 bg-white border border-border gap-3.5">

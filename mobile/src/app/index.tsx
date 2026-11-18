@@ -15,12 +15,22 @@ import { Ionicons } from "@expo/vector-icons";
 import { borrowerHelper } from "@/db-helpers/borrowers";
 import { loanHelper } from "@/db-helpers/loans";
 import { paymentHelper } from "@/db-helpers/payments";
-import { useLocalSearchParams, useRouter, useFocusEffect, useNavigation } from "expo-router";
+import {
+  useLocalSearchParams,
+  useRouter,
+  useFocusEffect,
+  useNavigation,
+} from "expo-router";
 import { Borrower, Loan, Payment } from "@/types/database";
 import { formatPHP } from "@/services/interest/calculateInterest";
 import { calculateLoanBalance } from "@/services/balance/calculateBalance";
-import { getLocalDateString, getDueDateBucket } from "@/services/date/dateUtils";
+import {
+  getLocalDateString,
+  getDueDateBucket,
+} from "@/services/date/dateUtils";
 import { Frog } from "@/components/frog";
+import { RollingNumber } from "@/components/rolling-number";
+import { useIsOnline } from "@/hooks/use-network-state";
 import { enforceImmersiveSystemBars } from "@/utils/system-bars";
 import {
   LoanFormModal,
@@ -32,6 +42,7 @@ import DashboardBg from "@/assets/images/DASHBOARD_BG.svg";
 import PautangBaiLogo from "@/assets/images/PAUTANGBAI_LOGO.svg";
 
 export default function HomeScreen() {
+  const isOnline = useIsOnline();
   const navigation = useNavigation<any>();
   const router = useRouter();
   const db = useSQLiteContext();
@@ -48,11 +59,14 @@ export default function HomeScreen() {
   const [isBorrowerModalVisible, setIsBorrowerModalVisible] = useState(false);
   const [editingBorrower, setEditingBorrower] = useState<Borrower | null>(null);
   const [isNotifModalVisible, setIsNotifModalVisible] = useState(false);
-  const [selectedLoanForPay, setSelectedLoanForPay] = useState<Loan | null>(null);
+  const [selectedLoanForPay, setSelectedLoanForPay] = useState<Loan | null>(
+    null,
+  );
 
   // Detail Modal
   const [isDetailModalVisible, setIsDetailModalVisible] = useState(false);
-  const [selectedLoanForDetail, setSelectedLoanForDetail] = useState<Loan | null>(null);
+  const [selectedLoanForDetail, setSelectedLoanForDetail] =
+    useState<Loan | null>(null);
 
   // Collection Schedule filter
   const [scheduleFilter, setScheduleFilter] = useState<
@@ -106,7 +120,9 @@ export default function HomeScreen() {
   const activeLoansWithBalance = loans
     .filter((l) => l.status !== "cancelled")
     .map((l) => {
-      const loanPayments = payments.filter((p) => p.loan_id === l.id && !p.deleted_at);
+      const loanPayments = payments.filter(
+        (p) => p.loan_id === l.id && !p.deleted_at,
+      );
       const balance = calculateLoanBalance(l, loanPayments);
       totalLentMinor += l.principal_minor;
       totalOutstandingMinor += balance.remainingBalanceMinor;
@@ -127,13 +143,13 @@ export default function HomeScreen() {
   }));
 
   const dueTodayCount = activeLoansWithBuckets.filter(
-    (i) => i.bucket === "due_today"
+    (i) => i.bucket === "due_today",
   ).length;
   const dueThisWeekCount = activeLoansWithBuckets.filter(
-    (i) => i.bucket === "due_this_week"
+    (i) => i.bucket === "due_this_week",
   ).length;
   const overdueCount = activeLoansWithBuckets.filter(
-    (i) => i.bucket === "overdue"
+    (i) => i.bucket === "overdue",
   ).length;
 
   const filteredScheduleLoans = activeLoansWithBuckets
@@ -223,7 +239,11 @@ export default function HomeScreen() {
               className="w-9 h-9 rounded-full bg-white border border-border items-center justify-center relative active:opacity-75 shadow-xs"
               accessibilityLabel="Notifications"
             >
-              <Ionicons name="notifications-outline" size={18} color="#173D35" />
+              <Ionicons
+                name="notifications-outline"
+                size={18}
+                color="#173D35"
+              />
               {overdueLoansCount > 0 && (
                 <View className="absolute -top-1 -right-1 bg-amber min-w-[17px] h-[17px] rounded-full items-center justify-center px-1 border-2 border-white">
                   <Text className="text-[9px] font-extrabold text-forest-900">
@@ -250,9 +270,23 @@ export default function HomeScreen() {
               <Ionicons name="settings-outline" size={19} color="#173D35" />
             </Pressable>
 
-            <View className="flex-row items-center px-2.5 py-1 rounded-full bg-emerald-100 gap-1.5">
-              <View className="w-2 h-2 rounded-full bg-emerald-600" />
-              <Text className="text-xs font-bold text-emerald-800">Offline</Text>
+            <View
+              className={`flex-row items-center px-2.5 py-1 rounded-full gap-1.5 ${
+                isOnline ? "bg-emerald-100" : "bg-amber-100"
+              }`}
+            >
+              <View
+                className={`w-2 h-2 rounded-full ${
+                  isOnline ? "bg-emerald-600" : "bg-amber-600"
+                }`}
+              />
+              <Text
+                className={`text-xs font-bold ${
+                  isOnline ? "text-emerald-800" : "text-amber-800"
+                }`}
+              >
+                {isOnline ? "Online" : "Offline"}
+              </Text>
             </View>
           </View>
         </View>
@@ -290,7 +324,8 @@ export default function HomeScreen() {
               <View className="flex-1">
                 <Text className="text-amber-950 font-black text-xs">
                   {overdueLoansCount}{" "}
-                  {overdueLoansCount === 1 ? "loan is" : "loans are"} past due date!
+                  {overdueLoansCount === 1 ? "loan is" : "loans are"} past due
+                  date!
                 </Text>
                 <Text className="text-amber-800 text-[11px] font-semibold mt-0.5">
                   Tap to filter overdue collections below
@@ -315,13 +350,10 @@ export default function HomeScreen() {
                 <Text className="text-mint/80 text-[11px] font-extrabold tracking-widest mb-1">
                   TOTAL OUTSTANDING DEBT
                 </Text>
-                <Text
+                <RollingNumber
+                  value={totalOutstandingMinor}
                   className="text-white text-3xl font-black tracking-tight"
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                >
-                  {formatPHP(totalOutstandingMinor)}
-                </Text>
+                />
                 <Text className="text-slate-300 text-xs font-medium mt-1">
                   Across {activeLoansWithBalance.length} active{" "}
                   {activeLoansWithBalance.length === 1 ? "loan" : "loans"}
@@ -335,18 +367,20 @@ export default function HomeScreen() {
                 <Text className="text-mint text-[11px] font-semibold mb-0.5">
                   Total Lent
                 </Text>
-                <Text className="text-white text-base font-bold">
-                  {formatPHP(totalLentMinor)}
-                </Text>
+                <RollingNumber
+                  value={totalLentMinor}
+                  className="text-white text-base font-bold"
+                />
               </View>
               <View className="w-px bg-white/15 mx-3" />
               <View className="flex-1">
                 <Text className="text-mint text-[11px] font-semibold mb-0.5">
                   Total Collected
                 </Text>
-                <Text className="text-emerald-400 text-base font-bold">
-                  {formatPHP(totalCollectedMinor)}
-                </Text>
+                <RollingNumber
+                  value={totalCollectedMinor}
+                  className="text-emerald-400 text-base font-bold"
+                />
               </View>
             </View>
           </View>
@@ -507,7 +541,9 @@ export default function HomeScreen() {
                 />
                 <Text
                   className={`text-xs font-bold ${
-                    scheduleFilter === "due_this_week" ? "text-white" : "text-ink"
+                    scheduleFilter === "due_this_week"
+                      ? "text-white"
+                      : "text-ink"
                   }`}
                 >
                   This Week
@@ -537,8 +573,8 @@ export default function HomeScreen() {
                   scheduleFilter === "overdue"
                     ? "bg-amber-600 border-amber-600"
                     : overdueCount > 0
-                    ? "bg-amber-50 border-amber-200"
-                    : "bg-white border-border"
+                      ? "bg-amber-50 border-amber-200"
+                      : "bg-white border-border"
                 }`}
               >
                 <Ionicons
@@ -548,8 +584,8 @@ export default function HomeScreen() {
                     scheduleFilter === "overdue"
                       ? "#FFFFFF"
                       : overdueCount > 0
-                      ? "#D97706"
-                      : "#66716D"
+                        ? "#D97706"
+                        : "#66716D"
                   }
                 />
                 <Text
@@ -557,8 +593,8 @@ export default function HomeScreen() {
                     scheduleFilter === "overdue"
                       ? "text-white"
                       : overdueCount > 0
-                      ? "text-amber-900"
-                      : "text-ink"
+                        ? "text-amber-900"
+                        : "text-ink"
                   }`}
                 >
                   Overdue
@@ -568,8 +604,8 @@ export default function HomeScreen() {
                     scheduleFilter === "overdue"
                       ? "bg-white/25"
                       : overdueCount > 0
-                      ? "bg-amber-200"
-                      : "bg-slate-100"
+                        ? "bg-amber-200"
+                        : "bg-slate-100"
                   }`}
                 >
                   <Text
@@ -577,8 +613,8 @@ export default function HomeScreen() {
                       scheduleFilter === "overdue"
                         ? "text-white"
                         : overdueCount > 0
-                        ? "text-amber-950"
-                        : "text-slate-600"
+                          ? "text-amber-950"
+                          : "text-slate-600"
                     }`}
                   >
                     {overdueCount}
@@ -599,10 +635,10 @@ export default function HomeScreen() {
                   {scheduleFilter === "overdue"
                     ? "Walay Overdue, Bai!"
                     : scheduleFilter === "due_today"
-                    ? "Walay Kobrahonon Karon"
-                    : scheduleFilter === "due_this_week"
-                    ? "Walay Due Karong Semanaha"
-                    : "Walay Active Loans"}
+                      ? "Walay Kobrahonon Karon"
+                      : scheduleFilter === "due_this_week"
+                        ? "Walay Due Karong Semanaha"
+                        : "Walay Active Loans"}
                 </Text>
                 <Text className="text-xs text-slate text-center">
                   {scheduleFilter === "all"
@@ -617,8 +653,8 @@ export default function HomeScreen() {
                   Math.round(
                     (item.balance.totalPaidMinor /
                       (item.balance.totalOwedMinor || 1)) *
-                      100
-                  )
+                      100,
+                  ),
                 );
 
                 return (
@@ -813,7 +849,8 @@ export default function HomeScreen() {
                 No Transactions Yet
               </Text>
               <Text className="text-xs text-slate text-center max-w-[260px] leading-4">
-                Record a loan or payment to see your recent transaction history here.
+                Record a loan or payment to see your recent transaction history
+                here.
               </Text>
             </View>
           ) : (
@@ -838,10 +875,16 @@ export default function HomeScreen() {
                   </View>
 
                   <View className="flex-1">
-                    <Text className="text-sm font-bold text-ink" numberOfLines={1}>
+                    <Text
+                      className="text-sm font-bold text-ink"
+                      numberOfLines={1}
+                    >
                       {item.borrowerName}
                     </Text>
-                    <Text className="text-xs text-slate mt-0.5" numberOfLines={1}>
+                    <Text
+                      className="text-xs text-slate mt-0.5"
+                      numberOfLines={1}
+                    >
                       {item.subtitle}
                     </Text>
                     <Text className="text-[11px] text-slate-400 mt-0.5">
@@ -974,8 +1017,8 @@ export default function HomeScreen() {
                       </Text>
                       <Text className="text-xs text-amber-800 mt-0.5 leading-4">
                         You have {overdueLoansCount}{" "}
-                        {overdueLoansCount === 1 ? "loan" : "loans"} past the due
-                        date. Check in with your borrowers.
+                        {overdueLoansCount === 1 ? "loan" : "loans"} past the
+                        due date. Check in with your borrowers.
                       </Text>
                     </View>
                   </View>

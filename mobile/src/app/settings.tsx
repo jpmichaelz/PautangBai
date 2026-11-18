@@ -20,6 +20,7 @@ import { borrowerHelper } from "@/db-helpers/borrowers";
 import { loanHelper } from "@/db-helpers/loans";
 import { paymentHelper } from "@/db-helpers/payments";
 import { useRouter, useFocusEffect } from "expo-router";
+import { useAuth } from "@/contexts/auth-context";
 import { Frog } from "@/components/frog";
 import { syncStateHelper } from "@/services/sync/syncService";
 import { seedSampleData } from "@/services/demo/seedSampleData";
@@ -37,6 +38,7 @@ type TermDaysPref = "none" | "15" | "30" | "60";
 export default function SettingsScreen() {
   const router = useRouter();
   const db = useSQLiteContext();
+  const { user, isLoggedIn, isGuest, logout } = useAuth();
 
   const [stats, setStats] = useState({ borrowers: 0, loans: 0, payments: 0 });
   const [isSeeding, setIsSeeding] = useState(false);
@@ -738,7 +740,11 @@ export default function SettingsScreen() {
               onPress={handleShowRecoveryGuide}
             >
               <View className="w-10 h-10 rounded-2xl bg-amber-500/10 items-center justify-center">
-                <Ionicons name="shield-checkmark-outline" size={20} color="#D97706" />
+                <Ionicons
+                  name="shield-checkmark-outline"
+                  size={20}
+                  color="#D97706"
+                />
               </View>
               <View className="flex-1">
                 <Text className="text-sm font-bold text-ink">
@@ -810,7 +816,9 @@ export default function SettingsScreen() {
                 <View className="w-8 h-8 rounded-xl bg-forest-900/10 items-center justify-center">
                   <Ionicons name="server-outline" size={17} color="#173D35" />
                 </View>
-                <Text className="text-xs font-bold text-ink">Database Engine</Text>
+                <Text className="text-xs font-bold text-ink">
+                  Database Engine
+                </Text>
               </View>
               <View className="px-2.5 py-0.5 rounded-full bg-emerald-100 border border-emerald-200">
                 <Text className="text-[10px] font-extrabold text-emerald-800">
@@ -836,14 +844,88 @@ export default function SettingsScreen() {
             <View className="flex-row items-center justify-between pt-3">
               <View className="flex-row items-center gap-2.5">
                 <View className="w-8 h-8 rounded-xl bg-forest-900/10 items-center justify-center">
-                  <Ionicons name="information-circle-outline" size={17} color="#173D35" />
+                  <Ionicons
+                    name="information-circle-outline"
+                    size={17}
+                    color="#173D35"
+                  />
                 </View>
                 <Text className="text-xs font-bold text-ink">
                   Build Version
                 </Text>
               </View>
-              <Text className="text-xs font-bold text-slate">v1.1.0 (Build 6)</Text>
+              <Text className="text-xs font-bold text-slate">
+                v1.1.0 (Build 6)
+              </Text>
             </View>
+          </View>
+
+          {/* Section: Account & Session */}
+          <View className="flex-row items-center gap-1.5 mt-2 mb-2 ml-1">
+            <View className="w-1.5 h-1.5 rounded-full bg-forest-900/40" />
+            <Text className="text-[11px] font-black text-forest-900/70 tracking-widest uppercase">
+              ACCOUNT & SESSION
+            </Text>
+          </View>
+
+          <View className="rounded-3xl bg-white border border-forest-900/10 p-4 shadow-xs mb-4">
+            <View className="flex-row items-center justify-between mb-3">
+              <View className="flex-row items-center gap-3 flex-1 pr-3">
+                <View className="w-10 h-10 rounded-2xl bg-forest-900/10 items-center justify-center">
+                  <Ionicons
+                    name={
+                      isLoggedIn ? "person-outline" : "cloud-offline-outline"
+                    }
+                    size={20}
+                    color="#173D35"
+                  />
+                </View>
+                <View className="flex-1">
+                  <Text
+                    className="text-sm font-bold text-ink"
+                    numberOfLines={1}
+                  >
+                    {isLoggedIn
+                      ? user?.name || "Signed In"
+                      : "Guest Mode (Offline)"}
+                  </Text>
+                  <Text className="text-xs text-slate mt-0.5" numberOfLines={1}>
+                    {isLoggedIn
+                      ? user?.email || "Active session"
+                      : isGuest
+                        ? "Local records only — sign in to sync"
+                        : "No active session"}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            <Pressable
+              onPress={() => {
+                Alert.alert(
+                  isLoggedIn ? "Log Out" : "Exit Guest Mode",
+                  isLoggedIn
+                    ? "End your current session? Your local records will remain safe on this device."
+                    : "Return to the sign-in screen? Your local records will remain safe on this device.",
+                  [
+                    { text: "Cancel", style: "cancel" },
+                    {
+                      text: isLoggedIn ? "Log Out" : "Exit Guest Mode",
+                      style: "destructive",
+                      onPress: () => {
+                        void logout();
+                      },
+                    },
+                  ],
+                );
+              }}
+              className="min-h-[46px] rounded-2xl border border-danger-600/30 bg-danger-600/10 items-center justify-center flex-row gap-2 active:bg-danger-600/20"
+            >
+              <Ionicons name="log-out-outline" size={18} color="#B83D3D" />
+              <Text className="text-danger-600 text-xs font-black tracking-wide uppercase">
+                {isLoggedIn ? "Log Out" : "Sign In / Exit Guest Mode"}
+              </Text>
+            </Pressable>
           </View>
 
           {/* Section: Danger Zone */}
@@ -855,8 +937,8 @@ export default function SettingsScreen() {
               </Text>
             </View>
             <Text className="text-xs text-slate leading-4 mb-3">
-              Permanently erase all borrowers, loans, and payments stored on this
-              phone. Make sure to export a backup first if needed.
+              Permanently erase all borrowers, loans, and payments stored on
+              this phone. Make sure to export a backup first if needed.
             </Text>
 
             <Pressable
@@ -904,7 +986,8 @@ export default function SettingsScreen() {
 
             <ScrollView className="py-4" showsVerticalScrollIndicator={false}>
               <Text className="text-xs font-semibold text-slate mb-2">
-                Paste the full JSON content from a previously exported backup file:
+                Paste the full JSON content from a previously exported backup
+                file:
               </Text>
 
               <TextInput
@@ -923,7 +1006,8 @@ export default function SettingsScreen() {
               <View className="flex-row items-center gap-1.5 mt-3 p-3 rounded-2xl bg-amber-50 border border-amber-200">
                 <Ionicons name="information-circle" size={18} color="#D97706" />
                 <Text className="flex-1 text-[11px] font-medium text-amber-900">
-                  Restoring will safely replace local database tables with this backup snapshot.
+                  Restoring will safely replace local database tables with this
+                  backup snapshot.
                 </Text>
               </View>
             </ScrollView>

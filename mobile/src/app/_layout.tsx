@@ -22,6 +22,7 @@ import Animated, {
 
 import { enforceImmersiveSystemBars } from "@/utils/system-bars";
 import AppTabs from "@/components/app-tabs";
+import { NetworkNotifications } from "@/components/network-notifications";
 import { DATABASE_NAME, migrateDbIfNeeded } from "@/database/migrate";
 import { useAutoSync } from "@/services/sync/useAutoSync";
 import { AuthProvider, useAuth } from "@/contexts/auth-context";
@@ -154,6 +155,7 @@ export default function TabLayout() {
       <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDbIfNeeded}>
         <AuthProvider>
           <AppNavigation />
+          <NetworkNotifications />
         </AuthProvider>
       </SQLiteProvider>
     </ThemeProvider>
