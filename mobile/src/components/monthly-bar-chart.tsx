@@ -36,7 +36,8 @@ const ACTIVE_PILL_STYLE = {
 function formatCompactPHP(minorUnits: number): string {
   const pesos = Math.round(minorUnits / 100);
   if (pesos >= 1_000_000) return `₱${(pesos / 1_000_000).toFixed(1)}M`;
-  if (pesos >= 1_000) return `₱${(pesos / 1_000).toFixed(pesos >= 10_000 ? 0 : 1)}k`;
+  if (pesos >= 1_000)
+    return `₱${(pesos / 1_000).toFixed(pesos >= 10_000 ? 0 : 1)}k`;
   return `₱${pesos}`;
 }
 

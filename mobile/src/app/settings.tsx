@@ -770,7 +770,7 @@ export default function SettingsScreen() {
             <View className="flex-row items-center justify-between mb-3">
               <View className="flex-1 pr-3">
                 <Text className="text-sm font-bold text-ink">
-                  Generate 4 Realistic Demo Debtors
+                  Generate 4 Realistic Demo Borrowers
                 </Text>
                 <Text className="text-xs text-slate mt-0.5 leading-4">
                   Quickly populates Maria Santos, Juan dela Cruz, Nanay Gloria,

@@ -1,0 +1,461 @@
+import React from "react";
+import {
+  View,
+  Text,
+  ScrollView,
+  Pressable,
+  Modal,
+  Linking,
+  StyleSheet,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
+import { Borrower, Loan, Payment } from "@/types/database";
+import { formatPHP } from "@/services/interest/calculateInterest";
+import { calculateLoanBalance } from "@/services/balance/calculateBalance";
+import { parseLocalDate } from "@/services/date/dateUtils";
+import { enforceImmersiveSystemBars } from "@/utils/system-bars";
+import DashboardBg from "@/assets/images/DASHBOARD_BG.svg";
+
+const SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+function formatReadableDate(dateStr?: string | null): string {
+  if (!dateStr) return "Open Ended";
+  const d = parseLocalDate(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  return `${SHORT_MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+}
+
+function getInitials(name?: string): string {
+  if (!name) return "?";
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+interface BorrowerDetailModalProps {
+  visible: boolean;
+  onClose: () => void;
+  borrower: Borrower | null;
+  loans: Loan[];
+  payments: Payment[];
+  onEditBorrower?: (borrower: Borrower) => void;
+  onCreateLoan?: (borrower: Borrower) => void;
+  onSelectLoan?: (loan: Loan) => void;
+}
+
+export function BorrowerDetailModal({
+  visible,
+  onClose,
+  borrower,
+  loans,
+  payments,
+  onEditBorrower,
+  onCreateLoan,
+  onSelectLoan,
+}: BorrowerDetailModalProps) {
+  if (!borrower) return null;
+
+  const borrowerLoans = loans
+    .filter((l) => l.borrower_id === borrower.id && l.status !== "cancelled")
+    .sort(
+      (a, b) =>
+        new Date(b.created_at || b.loan_date).getTime() -
+        new Date(a.created_at || a.loan_date).getTime(),
+    );
+
+  const loanSummaries = borrowerLoans.map((loan) => {
+    const loanPayments = payments.filter(
+      (p) => p.loan_id === loan.id && !p.deleted_at,
+    );
+    const balance = calculateLoanBalance(loan, loanPayments);
+    const percentPaid =
+      balance.totalOwedMinor > 0
+        ? Math.min(
+            100,
+            Math.round((balance.totalPaidMinor / balance.totalOwedMinor) * 100),
+          )
+        : 100;
+    return { loan, balance, percentPaid };
+  });
+
+  const totalRemainingMinor = loanSummaries.reduce(
+    (sum, s) => sum + s.balance.remainingBalanceMinor,
+    0,
+  );
+  const totalOwedMinor = loanSummaries.reduce(
+    (sum, s) => sum + s.balance.totalOwedMinor,
+    0,
+  );
+  const totalPaidMinor = loanSummaries.reduce(
+    (sum, s) => sum + s.balance.totalPaidMinor,
+    0,
+  );
+  const activeCount = loanSummaries.filter((s) => !s.balance.isPaid).length;
+  const overdueCount = loanSummaries.filter((s) => s.balance.isOverdue).length;
+  const settledCount = loanSummaries.filter((s) => s.balance.isPaid).length;
+
+  const tagMatch = borrower.notes?.match(/^\[(.*?)\]/);
+  const tag = tagMatch ? tagMatch[1] : null;
+  const cleanNotes = borrower.notes
+    ? borrower.notes.replace(/^\[.*?\]\s*/, "").trim()
+    : "";
+
+  const handleCall = () => {
+    if (borrower.phone) {
+      Linking.openURL(`tel:${borrower.phone}`);
+    }
+  };
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onShow={enforceImmersiveSystemBars}
+      onRequestClose={onClose}
+    >
+      <View className="flex-1 bg-paper">
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <DashboardBg
+            width="100%"
+            height="100%"
+            preserveAspectRatio="xMidYMid slice"
+          />
+        </View>
+
+        <SafeAreaView className="flex-1" edges={["top", "bottom"]}>
+          {/* Header */}
+          <View className="flex-row items-center justify-between px-4 py-3">
+            <Pressable
+              onPress={onClose}
+              hitSlop={10}
+              className="w-10 h-10 rounded-full bg-white border border-border items-center justify-center active:opacity-75"
+              accessibilityRole="button"
+              accessibilityLabel="Close borrower details"
+            >
+              <Ionicons name="close" size={20} color="#173D35" />
+            </Pressable>
+
+            <Text className="text-base font-extrabold text-forest-900">
+              Borrower Details
+            </Text>
+
+            {onEditBorrower ? (
+              <Pressable
+                onPress={() => onEditBorrower(borrower)}
+                hitSlop={10}
+                className="h-10 px-3.5 rounded-full bg-white border border-border flex-row items-center gap-1.5 active:opacity-75"
+                accessibilityRole="button"
+                accessibilityLabel={`Edit ${borrower.name}`}
+              >
+                <Ionicons name="create-outline" size={16} color="#173D35" />
+                <Text className="text-xs font-extrabold text-forest-900">
+                  Edit
+                </Text>
+              </Pressable>
+            ) : (
+              <View className="w-10" />
+            )}
+          </View>
+
+          <ScrollView
+            className="flex-1"
+            contentContainerStyle={{
+              paddingHorizontal: 16,
+              paddingBottom: 32,
+              gap: 14,
+            }}
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Identity Card */}
+            <View className="rounded-3xl p-5 bg-white border border-border shadow-xs gap-4">
+              <View className="flex-row items-center gap-3.5">
+                <View className="w-14 h-14 rounded-full bg-mint/40 border border-border items-center justify-center shrink-0">
+                  <Text className="text-lg font-black text-forest-900">
+                    {getInitials(borrower.name)}
+                  </Text>
+                </View>
+
+                <View className="flex-1">
+                  <View className="flex-row items-center gap-2 flex-wrap">
+                    <Text className="text-xl font-black text-ink">
+                      {borrower.name}
+                    </Text>
+                    {tag && (
+                      <View className="px-2 py-0.5 rounded-md bg-mint/40 border border-border">
+                        <Text className="text-[11px] font-bold text-forest-900">
+                          {tag}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text className="text-xs text-slate font-medium mt-1">
+                    Added {formatReadableDate(borrower.created_at)}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Contact & Info Rows */}
+              <View className="rounded-2xl bg-slate-50 border border-slate-100 p-3.5 gap-2.5">
+                <View className="flex-row items-center justify-between gap-2">
+                  <View className="flex-row items-center gap-2.5 flex-1">
+                    <Ionicons name="call-outline" size={16} color="#287A63" />
+                    <Text className="text-sm font-semibold text-ink">
+                      {borrower.phone || "No phone number"}
+                    </Text>
+                  </View>
+                  {borrower.phone ? (
+                    <Pressable
+                      onPress={handleCall}
+                      className="px-3 py-1.5 rounded-full bg-bai active:opacity-85 flex-row items-center gap-1"
+                      accessibilityRole="button"
+                      accessibilityLabel={`Call ${borrower.name}`}
+                    >
+                      <Ionicons name="call" size={12} color="#FFFFFF" />
+                      <Text className="text-[11px] font-extrabold text-white">
+                        Call
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+
+                {borrower.email ? (
+                  <View className="flex-row items-center gap-2.5 pt-2 border-t border-slate-200/70">
+                    <Ionicons name="mail-outline" size={16} color="#287A63" />
+                    <Text className="text-sm font-medium text-ink flex-1">
+                      {borrower.email}
+                    </Text>
+                  </View>
+                ) : null}
+
+                {borrower.address ? (
+                  <View className="flex-row items-start gap-2.5 pt-2 border-t border-slate-200/70">
+                    <Ionicons
+                      name="location-outline"
+                      size={16}
+                      color="#287A63"
+                      style={{ marginTop: 2 }}
+                    />
+                    <Text className="text-sm font-medium text-ink flex-1">
+                      {borrower.address}
+                    </Text>
+                  </View>
+                ) : null}
+
+                {cleanNotes ? (
+                  <View className="flex-row items-start gap-2.5 pt-2 border-t border-slate-200/70">
+                    <Ionicons
+                      name="document-text-outline"
+                      size={16}
+                      color="#287A63"
+                      style={{ marginTop: 2 }}
+                    />
+                    <Text className="text-xs font-medium text-slate flex-1 leading-5">
+                      {cleanNotes}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            </View>
+
+            {/* Aggregate Financial Summary */}
+            <View className="rounded-3xl p-5 bg-forest-900 shadow-xs gap-3.5">
+              <View>
+                <Text className="text-mint/80 text-xs font-semibold uppercase tracking-wider">
+                  Total Remaining Balance
+                </Text>
+                <Text
+                  style={{ fontVariant: ["tabular-nums"] }}
+                  className="text-emerald-400 text-2xl font-black mt-0.5"
+                >
+                  {formatPHP(totalRemainingMinor)}
+                </Text>
+              </View>
+
+              <View className="flex-row items-center pt-3 border-t border-white/15">
+                <View className="flex-1">
+                  <Text className="text-mint/80 text-[11px] font-semibold">
+                    Total Borrowed
+                  </Text>
+                  <Text
+                    style={{ fontVariant: ["tabular-nums"] }}
+                    className="text-white text-sm font-extrabold mt-0.5"
+                  >
+                    {formatPHP(totalOwedMinor)}
+                  </Text>
+                </View>
+                <View className="w-px h-8 bg-white/15 mx-3" />
+                <View className="flex-1">
+                  <Text className="text-mint/80 text-[11px] font-semibold">
+                    Total Paid
+                  </Text>
+                  <Text
+                    style={{ fontVariant: ["tabular-nums"] }}
+                    className="text-white text-sm font-extrabold mt-0.5"
+                  >
+                    {formatPHP(totalPaidMinor)}
+                  </Text>
+                </View>
+                <View className="w-px h-8 bg-white/15 mx-3" />
+                <View>
+                  <Text className="text-mint/80 text-[11px] font-semibold">
+                    Loans
+                  </Text>
+                  <Text
+                    style={{ fontVariant: ["tabular-nums"] }}
+                    className="text-white text-sm font-extrabold mt-0.5"
+                  >
+                    {activeCount} active • {settledCount} paid
+                  </Text>
+                </View>
+              </View>
+
+              {overdueCount > 0 && (
+                <View className="px-3 py-2 rounded-xl bg-red-500/20 border border-red-400/30 flex-row items-center gap-2">
+                  <Ionicons name="alert-circle" size={15} color="#FCA5A5" />
+                  <Text className="text-xs font-bold text-red-100">
+                    {overdueCount} overdue {overdueCount === 1 ? "loan" : "loans"}
+                  </Text>
+                </View>
+              )}
+            </View>
+
+            {/* Loan History */}
+            <View className="gap-2.5">
+              <View className="flex-row items-center justify-between px-1">
+                <Text className="text-sm font-extrabold text-forest-900">
+                  Loan History ({loanSummaries.length})
+                </Text>
+              </View>
+
+              {loanSummaries.length === 0 ? (
+                <View className="rounded-3xl p-6 bg-white border border-border items-center gap-2">
+                  <Ionicons name="wallet-outline" size={28} color="#66716D" />
+                  <Text className="text-sm font-bold text-forest-900">
+                    No loans recorded yet
+                  </Text>
+                  <Text className="text-xs text-slate text-center">
+                    Create a loan below to start tracking repayments for{" "}
+                    {borrower.name}.
+                  </Text>
+                </View>
+              ) : (
+                loanSummaries.map(({ loan, balance, percentPaid }) => (
+                  <Pressable
+                    key={loan.id}
+                    onPress={() => onSelectLoan?.(loan)}
+                    className={`rounded-2xl p-4 border shadow-xs gap-2.5 active:opacity-90 ${
+                      balance.isPaid
+                        ? "bg-emerald-50/70 border-emerald-200"
+                        : "bg-white border-border"
+                    }`}
+                  >
+                    <View className="flex-row items-center justify-between gap-2">
+                      <Text className="text-xs font-semibold text-slate">
+                        Lent {formatReadableDate(loan.loan_date)}
+                      </Text>
+                      <View
+                        className={`px-2.5 py-0.5 rounded-full ${
+                          balance.isPaid
+                            ? "bg-emerald-100"
+                            : balance.isOverdue
+                              ? "bg-red-100"
+                              : "bg-mint/50"
+                        }`}
+                      >
+                        <Text
+                          className={`text-[10px] font-black uppercase tracking-wide ${
+                            balance.isPaid
+                              ? "text-emerald-900"
+                              : balance.isOverdue
+                                ? "text-red-900"
+                                : "text-forest-900"
+                          }`}
+                        >
+                          {balance.isPaid
+                            ? "Settled"
+                            : balance.isOverdue
+                              ? "Overdue"
+                              : "Active"}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View className="flex-row items-baseline justify-between">
+                      <Text
+                        style={{ fontVariant: ["tabular-nums"] }}
+                        className={`text-lg font-black ${
+                          balance.isPaid
+                            ? "text-emerald-700"
+                            : balance.isOverdue
+                              ? "text-danger"
+                              : "text-forest-900"
+                        }`}
+                      >
+                        {formatPHP(
+                          balance.isPaid
+                            ? balance.totalOwedMinor
+                            : balance.remainingBalanceMinor,
+                        )}
+                      </Text>
+                      <Text
+                        style={{ fontVariant: ["tabular-nums"] }}
+                        className="text-xs font-bold text-slate"
+                      >
+                        {percentPaid}% repaid
+                      </Text>
+                    </View>
+
+                    <View className="h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                      <View
+                        className={`h-full rounded-full ${
+                          balance.isPaid
+                            ? "bg-emerald-600"
+                            : balance.isOverdue
+                              ? "bg-amber-500"
+                              : "bg-bai"
+                        }`}
+                        style={{ width: `${percentPaid}%` }}
+                      />
+                    </View>
+                  </Pressable>
+                ))
+              )}
+            </View>
+          </ScrollView>
+
+          {/* Bottom CTA */}
+          {onCreateLoan && (
+            <View className="px-4 pt-2 pb-3">
+              <Pressable
+                onPress={() => onCreateLoan(borrower)}
+                className="py-3.5 rounded-2xl bg-forest-900 flex-row items-center justify-center gap-2 active:opacity-90"
+                accessibilityRole="button"
+                accessibilityLabel={`Create new loan for ${borrower.name}`}
+              >
+                <Ionicons name="add-circle-outline" size={18} color="#FFFFFF" />
+                <Text className="text-white text-sm font-extrabold tracking-wide">
+                  New Loan
+                </Text>
+              </Pressable>
+            </View>
+          )}
+        </SafeAreaView>
+      </View>
+    </Modal>
+  );
+}
