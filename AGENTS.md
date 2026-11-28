@@ -29,3 +29,4 @@ Backend-only task: skip `impeccable`. UI-only task: skip `laravel-best-practices
 
 - Per-app rules live in `backend/AGENTS.md` and `mobile/AGENTS.md`; follow them for files in that app.
 - Financial rules (interest, payment allocation) change only after user approval.
+- Explain solutions, errors, and changes in simple, plain words (easy to understand, avoid unnecessary jargon).

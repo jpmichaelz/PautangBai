@@ -686,7 +686,7 @@ export default function HomeScreen() {
 
             {/* List of Scheduled Collections */}
             {isLoading ? (
-              <View className="gap-3">
+              <View key="schedule-loading" className="gap-3">
                 {[0, 1].map((idx) => (
                   <View
                     key={idx}
@@ -704,7 +704,10 @@ export default function HomeScreen() {
                 ))}
               </View>
             ) : filteredScheduleLoans.length === 0 ? (
-              <View className="rounded-2xl p-6 bg-white border border-border items-center justify-center gap-1.5 shadow-xs">
+              <View
+                key="schedule-empty"
+                className="rounded-2xl p-6 bg-white border border-border items-center justify-center gap-1.5 shadow-xs"
+              >
                 <Ionicons
                   name="checkmark-circle-outline"
                   size={30}
@@ -726,7 +729,7 @@ export default function HomeScreen() {
                 </Text>
               </View>
             ) : (
-              <View className="gap-3">
+              <View key="schedule-list" className="gap-3">
                 {filteredScheduleLoans.map((item) => {
                   const percentPaid = Math.min(
                     100,
@@ -909,7 +912,10 @@ export default function HomeScreen() {
 
             {/* Grouped Ledger Activity Card */}
             {isLoading ? (
-              <View className="rounded-2xl p-4 bg-white/80 border border-border/70 gap-3">
+              <View
+                key="activity-loading"
+                className="rounded-2xl p-4 bg-white/80 border border-border/70 gap-3"
+              >
                 {[0, 1, 2].map((idx) => (
                   <View key={idx} className="flex-row items-center gap-3">
                     <View className="w-9 h-9 rounded-full bg-mint/40" />
@@ -922,7 +928,10 @@ export default function HomeScreen() {
                 ))}
               </View>
             ) : recentActivities.length === 0 ? (
-              <View className="rounded-2xl p-6 bg-white border border-border items-center justify-center gap-1.5 shadow-xs">
+              <View
+                key="activity-empty"
+                className="rounded-2xl p-6 bg-white border border-border items-center justify-center gap-1.5 shadow-xs"
+              >
                 <Ionicons
                   name="receipt-outline"
                   size={28}
@@ -936,7 +945,10 @@ export default function HomeScreen() {
                 </Text>
               </View>
             ) : (
-              <View className="rounded-2xl bg-white border border-border overflow-hidden shadow-xs">
+              <View
+                key="activity-list"
+                className="rounded-2xl bg-white border border-border overflow-hidden shadow-xs"
+              >
                 {recentActivities.map((item, idx) => {
                   const isLoan = item.type === "loan";
                   const isLast = idx === recentActivities.length - 1;
