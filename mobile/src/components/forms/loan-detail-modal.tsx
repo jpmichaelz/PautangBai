@@ -14,39 +14,13 @@ import { Ionicons } from "@expo/vector-icons";
 import { Loan, Borrower, Payment } from "@/types/database";
 import { formatPHP } from "@/services/interest/calculateInterest";
 import { calculateLoanBalance } from "@/services/balance/calculateBalance";
-import { getLocalDateString, parseLocalDate } from "@/services/date/dateUtils";
+import { getLocalDateString } from "@/services/date/dateUtils";
+import { formatReadableDate } from "@/utils/formatters";
+import { Colors } from "@/constants/theme";
 import { Frog } from "@/components/frog";
+import { ConfirmModal } from "@/components/confirm-modal";
 import { enforceImmersiveSystemBars } from "@/utils/system-bars";
 import DashboardBg from "@/assets/images/DASHBOARD_BG.svg";
-
-const SHORT_MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
-
-function formatReadableDate(dateStr?: string | null): string {
-  if (!dateStr) return "Open Ended";
-  const d = parseLocalDate(dateStr);
-  if (isNaN(d.getTime())) return dateStr;
-  return `${SHORT_MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
-}
-
-function getInitials(name?: string): string {
-  if (!name) return "?";
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
 
 interface LoanDetailModalProps {
   visible: boolean;
@@ -69,9 +43,9 @@ export function LoanDetailModal({
   onDeleteLoan,
   onEditBorrower,
 }: LoanDetailModalProps) {
-  if (!loan) return null;
-
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = React.useState(false);
+
+  if (!loan) return null;
 
   const confirmDelete = () => {
     setIsDeleteConfirmOpen(true);
@@ -91,7 +65,10 @@ export function LoanDetailModal({
       : 100;
 
   // Due date calculation
-  let dueInfo = { text: "No due date set", isOverdue: false };
+  let dueInfo: { text: string; tone: "overdue" | "due_today" | "upcoming" | "none" } = {
+    text: "No due date set",
+    tone: "none",
+  };
   if (loan.due_date) {
     const today = new Date(getLocalDateString()).getTime();
     const due = new Date(loan.due_date).getTime();
@@ -99,17 +76,18 @@ export function LoanDetailModal({
     if (diffDays < 0) {
       dueInfo = {
         text: `${Math.abs(diffDays)} day${Math.abs(diffDays) === 1 ? "" : "s"} overdue`,
-        isOverdue: true,
+        tone: "overdue",
       };
     } else if (diffDays === 0) {
-      dueInfo = { text: "Due today!", isOverdue: false };
+      dueInfo = { text: "Due today", tone: "due_today" };
     } else {
       dueInfo = {
         text: `Due in ${diffDays} day${diffDays === 1 ? "" : "s"}`,
-        isOverdue: false,
+        tone: "upcoming",
       };
     }
   }
+  const isDueToday = !balance.isPaid && dueInfo.tone === "due_today";
 
   // Extract tag from notes if any
   let tagMatch = borrower?.notes?.match(/^\[(.*?)\]/);
@@ -209,154 +187,230 @@ export function LoanDetailModal({
             }}
           >
             {/* 1. Borrower Identity Card */}
-            <View className="rounded-2xl p-4 bg-white border border-border shadow-xs flex-row items-center justify-between">
-              <View className="flex-row items-center gap-3 flex-1 pr-2">
-                <View
-                  className={`w-11 h-11 rounded-full items-center justify-center border shrink-0 ${
-                    balance.isOverdue
-                      ? "bg-red-50 border-red-200"
-                      : balance.isPaid
-                      ? "bg-emerald-50 border-emerald-200"
-                      : "bg-mint/40 border-border"
-                  }`}
-                >
-                  <Text
-                    className={`text-base font-black ${
-                      balance.isOverdue
-                        ? "text-danger"
-                        : balance.isPaid
-                        ? "text-emerald-800"
-                        : "text-forest-900"
-                    }`}
-                  >
-                    {getInitials(borrower?.name)}
-                  </Text>
-                </View>
-
-                <View className="flex-1">
-                  <View className="flex-row items-center gap-1.5 flex-wrap">
-                    <Text
-                      numberOfLines={1}
-                      className="text-base font-black text-ink shrink"
-                    >
-                      {borrower?.name || "Unknown Borrower"}
-                    </Text>
-                    {tag && (
-                      <View className="px-1.5 py-0.5 rounded bg-mint/40 border border-border">
-                        <Text className="text-[10px] font-bold text-forest-900">
-                          {tag}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
+            <View
+              style={[detailStyles.cardShadow, { borderColor: "#95CCA7" }]}
+              className="rounded-2xl p-4 bg-white border flex-row items-center justify-between gap-3"
+            >
+              <View className="flex-1 min-w-0">
+                <View className="flex-row items-center gap-1.5 flex-wrap">
                   <Text
                     numberOfLines={1}
-                    className="text-xs text-slate font-medium mt-0.5"
+                    className="text-base font-black text-ink shrink"
                   >
-                    {[borrower?.phone, borrower?.address]
-                      .filter(Boolean)
-                      .join(" • ") || "Borrower"}
+                    {borrower?.name || "Unknown Borrower"}
                   </Text>
+                  {tag && (
+                    <View className="px-1.5 py-0.5 rounded bg-mint/40 border border-border">
+                      <Text className="text-[10px] font-bold text-forest-900">
+                        {tag}
+                      </Text>
+                    </View>
+                  )}
                 </View>
+                <Text
+                  numberOfLines={1}
+                  className="text-xs text-slate font-medium mt-0.5"
+                >
+                  {[borrower?.phone, borrower?.address]
+                    .filter(Boolean)
+                    .join(" · ") || "Borrower"}
+                </Text>
               </View>
 
               {borrower?.phone && (
                 <Pressable
                   onPress={handleCall}
                   hitSlop={8}
-                  className="py-2 px-3 rounded-xl bg-forest-900/10 border border-forest-900/20 flex-row items-center gap-1.5 active:bg-forest-900/20 shrink-0"
+                  className="min-h-[40px] py-2 px-3.5 rounded-xl bg-forest-900/10 border border-forest-900/20 flex-row items-center gap-1.5 active:bg-forest-900/20 shrink-0"
                   accessibilityLabel={`Call ${borrower.phone}`}
                 >
-                  <Ionicons name="call" size={13} color="#173D35" />
-                  <Text className="text-xs font-bold text-forest-900">Call</Text>
+                  <Ionicons name="call" size={14} color={Colors.light.primaryDark} />
+                  <Text className="text-xs font-extrabold text-forest-900">
+                    Call
+                  </Text>
                 </Pressable>
               )}
             </View>
 
             {/* 2. Balance & Repayment Card */}
-            <View className="rounded-2xl p-4 bg-white border border-border shadow-xs gap-3">
-              <View className="flex-row items-center justify-between">
+            <View
+              style={[
+                detailStyles.cardShadow,
+                {
+                  borderColor: balance.isOverdue
+                    ? "#E5A8A8"
+                    : isDueToday
+                      ? "#E5C381"
+                      : "#95CCA7",
+                },
+              ]}
+              className="rounded-2xl bg-white border overflow-hidden"
+            >
+              <View className="px-4 pt-4 pb-3 flex-row items-center justify-between gap-2 bg-white">
                 <Text className="text-xs font-bold text-slate uppercase tracking-wider">
                   {balance.isPaid ? "Total Settled" : "Remaining Balance"}
                 </Text>
                 {balance.isPaid ? (
-                  <View className="px-2.5 py-1 rounded-full bg-emerald-100 flex-row items-center gap-1">
+                  <View
+                    className="px-2.5 py-1 rounded-full flex-row items-center gap-1"
+                    style={{ backgroundColor: "#DCFCE7" }}
+                  >
                     <Ionicons
                       name="checkmark-circle"
                       size={12}
-                      color="#15803D"
+                      color={Colors.light.success}
                     />
-                    <Text className="text-[11px] font-bold text-emerald-900">
+                    <Text
+                      className="text-[11px] font-extrabold"
+                      style={{ color: "#14532D" }}
+                    >
                       Settled
                     </Text>
                   </View>
                 ) : balance.isOverdue ? (
-                  <View className="px-2.5 py-1 rounded-full bg-red-100 flex-row items-center gap-1">
-                    <Ionicons name="alert-circle" size={12} color="#B91C1C" />
-                    <Text className="text-[11px] font-bold text-red-900">
+                  <View
+                    className="px-2.5 py-1 rounded-full flex-row items-center gap-1"
+                    style={{ backgroundColor: "#FEE2E2" }}
+                  >
+                    <Ionicons
+                      name="alert-circle"
+                      size={12}
+                      color={Colors.light.danger}
+                    />
+                    <Text
+                      className="text-[11px] font-extrabold"
+                      style={{ color: "#991B1B" }}
+                    >
+                      {dueInfo.text}
+                    </Text>
+                  </View>
+                ) : isDueToday ? (
+                  <View
+                    className="px-2.5 py-1 rounded-full flex-row items-center gap-1"
+                    style={{ backgroundColor: "#FEF3C7" }}
+                  >
+                    <Ionicons
+                      name="alarm-outline"
+                      size={12}
+                      color={Colors.light.warning}
+                    />
+                    <Text
+                      className="text-[11px] font-extrabold"
+                      style={{ color: "#78350F" }}
+                    >
                       {dueInfo.text}
                     </Text>
                   </View>
                 ) : (
-                  <View className="px-2.5 py-1 rounded-full bg-mint/50 flex-row items-center gap-1">
-                    <Ionicons name="time-outline" size={12} color="#173D35" />
-                    <Text className="text-[11px] font-bold text-forest-900">
+                  <View
+                    className="px-2.5 py-1 rounded-full flex-row items-center gap-1"
+                    style={{ backgroundColor: "#E7F6EC" }}
+                  >
+                    <Ionicons
+                      name="time-outline"
+                      size={12}
+                      color={Colors.light.primaryDark}
+                    />
+                    <Text className="text-[11px] font-extrabold text-forest-900">
                       {dueInfo.text}
                     </Text>
                   </View>
                 )}
               </View>
 
-              <Text
-                numberOfLines={1}
-                style={{ fontVariant: ["tabular-nums"] }}
-                className={`text-3xl font-black tracking-tight ${
-                  balance.isOverdue
-                    ? "text-danger"
-                    : balance.isPaid
-                    ? "text-emerald-700"
-                    : "text-forest-900"
-                }`}
+              <View
+                className="px-4 py-3.5 border-t gap-3"
+                style={{
+                  backgroundColor: balance.isOverdue
+                    ? "#FFF7F7"
+                    : isDueToday
+                      ? "#FFFBF2"
+                      : "#F1FAF4",
+                  borderTopColor: balance.isOverdue
+                    ? "#F3D5D5"
+                    : isDueToday
+                      ? "#F2E1BC"
+                      : "#D5ECDD",
+                }}
               >
-                {formatPHP(
-                  balance.isPaid
-                    ? balance.totalOwedMinor
-                    : balance.remainingBalanceMinor,
-                )}
-              </Text>
+                <Text
+                  numberOfLines={1}
+                  style={{ fontVariant: ["tabular-nums"] }}
+                  className={`text-3xl font-black tracking-tight ${
+                    balance.isOverdue
+                      ? "text-danger"
+                      : balance.isPaid
+                        ? "text-emerald-700"
+                        : "text-forest-900"
+                  }`}
+                >
+                  {formatPHP(
+                    balance.isPaid
+                      ? balance.totalOwedMinor
+                      : balance.remainingBalanceMinor,
+                  )}
+                </Text>
 
-              {/* Progress Bar & Stats */}
-              <View className="gap-1.5 pt-0.5">
-                <View className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                {/* Progress Bar & Stats */}
+                <View className="gap-1.5">
                   <View
-                    className={`h-full rounded-full ${
-                      balance.isOverdue ? "bg-amber-500" : "bg-bai"
-                    }`}
-                    style={{ width: `${percentPaid}%` }}
-                  />
-                </View>
-                <View className="flex-row justify-between items-center">
-                  <Text
-                    style={{ fontVariant: ["tabular-nums"] }}
-                    className="text-xs font-semibold text-slate"
+                    className="h-2 rounded-full overflow-hidden"
+                    style={{
+                      backgroundColor: balance.isOverdue
+                        ? "#F6D5D5"
+                        : isDueToday
+                          ? "#F2E2BD"
+                          : "#D5ECDD",
+                    }}
                   >
-                    Paid:{" "}
-                    <Text className="font-bold text-ink">
-                      {formatPHP(balance.totalPaidMinor)}
+                    <View
+                      className={`h-full rounded-full ${
+                        balance.isOverdue || isDueToday
+                          ? "bg-amber-500"
+                          : "bg-bai"
+                      }`}
+                      style={{ width: `${percentPaid}%` }}
+                    />
+                  </View>
+                  <View className="flex-row justify-between items-center">
+                    <Text
+                      style={{
+                        fontVariant: ["tabular-nums"],
+                        color: balance.isOverdue
+                          ? "#6E4B4B"
+                          : isDueToday
+                            ? "#6B5836"
+                            : "#4A6157",
+                      }}
+                      className="text-xs font-semibold"
+                    >
+                      Paid:{" "}
+                      <Text className="font-bold text-ink">
+                        {formatPHP(balance.totalPaidMinor)}
+                      </Text>
                     </Text>
-                  </Text>
-                  <Text
-                    style={{ fontVariant: ["tabular-nums"] }}
-                    className="text-xs font-extrabold text-bai"
-                  >
-                    {percentPaid}% Repaid
-                  </Text>
+                    <Text
+                      style={{
+                        fontVariant: ["tabular-nums"],
+                        color:
+                          balance.isOverdue || isDueToday
+                            ? Colors.light.warning
+                            : Colors.light.primary,
+                      }}
+                      className="text-xs font-extrabold"
+                    >
+                      {percentPaid}% Repaid
+                    </Text>
+                  </View>
                 </View>
               </View>
             </View>
 
             {/* 3. Loan Information Card */}
-            <View className="rounded-2xl p-4 bg-white border border-border shadow-xs">
+            <View
+              style={[detailStyles.cardShadow, { borderColor: "#95CCA7" }]}
+              className="rounded-2xl p-4 bg-white border"
+            >
               <Text className="text-xs font-black text-forest-900 uppercase tracking-widest mb-3">
                 Loan Terms
               </Text>
@@ -407,7 +461,7 @@ export function LoanDetailModal({
                   <Text className="text-xs text-slate font-medium">Due Date</Text>
                   <Text
                     className={`text-xs font-bold ${
-                      dueInfo.isOverdue && !balance.isPaid
+                      dueInfo.tone === "overdue" && !balance.isPaid
                         ? "text-danger"
                         : "text-ink"
                     }`}
@@ -452,8 +506,14 @@ export function LoanDetailModal({
               </View>
 
               {loanPayments.length === 0 ? (
-                <View className="rounded-3xl p-6 bg-white border border-border items-center justify-center gap-2 shadow-xs">
-                  <Frog mood="happy" size={52} />
+                <View
+                  style={[detailStyles.cardShadow, { borderColor: "#95CCA7" }]}
+                  className="rounded-2xl p-6 bg-white border items-center justify-center gap-2"
+                >
+                  <Frog
+                    mood={balance.isOverdue ? "overdue" : "empty"}
+                    size={52}
+                  />
                   <Text className="text-sm font-bold text-forest-900">
                     No payments recorded yet
                   </Text>
@@ -463,7 +523,10 @@ export function LoanDetailModal({
                   </Text>
                 </View>
               ) : (
-                <View className="rounded-3xl bg-white border border-border shadow-xs overflow-hidden">
+                <View
+                  style={[detailStyles.cardShadow, { borderColor: "#95CCA7" }]}
+                  className="rounded-2xl bg-white border overflow-hidden"
+                >
                   {loanPayments.map((p, index) => (
                     <View
                       key={p.id}
@@ -518,15 +581,15 @@ export function LoanDetailModal({
           <View className="px-4 pt-3 pb-3 bg-paper/95 border-t border-border/70">
             {!balance.isPaid ? (
               <Pressable
-                className="min-h-[52px] rounded-2xl bg-bai active:opacity-90 items-center justify-center flex-row gap-2 shadow-xs"
+                className="min-h-[52px] rounded-2xl bg-forest-900 active:opacity-85 items-center justify-center flex-row gap-2"
                 onPress={() => {
                   onClose();
                   onRecordPayment?.(loan);
                 }}
               >
                 <Ionicons name="cash-outline" size={20} color="#FFFFFF" />
-                <Text className="text-white font-extrabold text-sm tracking-wide uppercase">
-                  Record Payment Now
+                <Text className="text-white font-extrabold text-sm tracking-wide">
+                  Record Payment
                 </Text>
               </Pressable>
             ) : (
@@ -540,60 +603,30 @@ export function LoanDetailModal({
           </View>
 
           {/* Delete Confirmation Modal */}
-          {isDeleteConfirmOpen && (
-            <Modal
-              visible={isDeleteConfirmOpen}
-              transparent
-              animationType="fade"
-              onRequestClose={() => setIsDeleteConfirmOpen(false)}
-            >
-              <Pressable
-                className="flex-1 bg-black/60 items-center justify-center p-5"
-                onPress={() => setIsDeleteConfirmOpen(false)}
-              >
-                <Pressable
-                  className="w-full max-w-sm rounded-3xl bg-white p-6 items-center shadow-lg border border-border/40"
-                  onPress={(e) => e.stopPropagation()}
-                >
-                  <View className="w-16 h-16 rounded-full bg-red-100 items-center justify-center mb-3">
-                    <Frog mood="thinking" size={54} />
-                  </View>
-                  <Text className="text-xl font-black text-forest-900 text-center tracking-tight">
-                    Delete Loan?
-                  </Text>
-                  <Text className="text-xs text-slate-600 text-center mt-2 leading-relaxed">
-                    Are you sure you want to delete this loan of {formatPHP(loan.principal_minor)} for {borrower?.name || "this debtor"}? This cannot be undone.
-                  </Text>
-
-                  <View className="flex-row gap-3 mt-6 w-full">
-                    <Pressable
-                      onPress={() => setIsDeleteConfirmOpen(false)}
-                      className="flex-1 py-3.5 rounded-2xl bg-forest-900/10 items-center active:bg-forest-900/20"
-                    >
-                      <Text className="text-sm font-bold text-forest-900">
-                        Cancel
-                      </Text>
-                    </Pressable>
-
-                    <Pressable
-                      onPress={() => {
-                        setIsDeleteConfirmOpen(false);
-                        onClose();
-                        onDeleteLoan?.(loan);
-                      }}
-                      className="flex-1 py-3.5 rounded-2xl bg-danger items-center active:bg-danger/90"
-                    >
-                      <Text className="text-sm font-extrabold text-white">
-                        Delete Loan
-                      </Text>
-                    </Pressable>
-                  </View>
-                </Pressable>
-              </Pressable>
-            </Modal>
-          )}
+          <ConfirmModal
+            visible={isDeleteConfirmOpen}
+            title="Delete Loan?"
+            message={`Are you sure you want to delete this loan of ${formatPHP(loan.principal_minor)} for ${borrower?.name || "this debtor"}? This cannot be undone.`}
+            confirmText="Delete Loan"
+            onCancel={() => setIsDeleteConfirmOpen(false)}
+            onConfirm={() => {
+              setIsDeleteConfirmOpen(false);
+              onClose();
+              onDeleteLoan?.(loan);
+            }}
+          />
         </SafeAreaView>
       </View>
     </Modal>
   );
 }
+
+const detailStyles = StyleSheet.create({
+  cardShadow: {
+    shadowColor: Colors.light.primaryDark,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+});

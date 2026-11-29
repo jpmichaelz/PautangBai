@@ -1,4 +1,4 @@
-import { memo, useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import {
   View,
   Text,
@@ -7,7 +7,8 @@ import {
   Pressable,
   RefreshControl,
   StyleSheet,
-  Alert,
+  KeyboardAvoidingView,
+  Platform,
   type ListRenderItemInfo,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -26,9 +27,10 @@ import {
 } from "expo-router";
 import { formatPHP } from "@/services/interest/calculateInterest";
 import { calculateLoanBalance } from "@/services/balance/calculateBalance";
-import { getLocalDateString, parseLocalDate } from "@/services/date/dateUtils";
+import { parseLocalDate } from "@/services/date/dateUtils";
 import { Frog } from "@/components/frog";
 import { RollingNumber } from "@/components/rolling-number";
+import { ConfirmModal } from "@/components/confirm-modal";
 import {
   BorrowerFormModal,
   LoanFormModal,
@@ -37,9 +39,12 @@ import {
   BorrowerDetailModal,
 } from "@/components/forms";
 import {
-  CardActionMenu,
-  type CardActionMenuItem,
-} from "@/components/card-action-menu";
+  BorrowerOnlyCard,
+  LoanCard,
+  type DirectoryItem,
+  type LoanDirectoryItem,
+  type BorrowerOnlyDirectoryItem,
+} from "@/components/borrowers/borrower-cards";
 import { Colors } from "@/constants/theme";
 import DashboardBg from "@/assets/images/DASHBOARD_BG.svg";
 
@@ -54,478 +59,11 @@ const SORT_LABELS: Record<SortOrder, string> = {
   oldest: "Oldest",
 };
 
-function getInitials(name?: string): string {
-  if (!name) return "?";
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
-
-const SHORT_MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
-
-function formatShortDate(dateStr?: string | null): string {
-  if (!dateStr) return "";
-  const d = parseLocalDate(dateStr);
-  if (isNaN(d.getTime())) return dateStr;
-  const currentYear = new Date().getFullYear();
-  const month = SHORT_MONTHS[d.getMonth()];
-  const day = d.getDate();
-  return d.getFullYear() === currentYear
-    ? `${month} ${day}`
-    : `${month} ${day}, '${String(d.getFullYear()).slice(-2)}`;
-}
-
-function formatInterestBadge(loan: Loan): string {
-  const rate = loan.interest_rate || "0";
-  switch (loan.interest_type) {
-    case "percentage_monthly":
-      return `${rate}% / mo`;
-    case "percentage_weekly":
-      return `${rate}% / wk`;
-    case "percentage_daily":
-      return `${rate}% / day`;
-    case "percentage_flat":
-      return `${rate}% flat`;
-    case "fixed_amount":
-      return `+${formatPHP(loan.fixed_charge_minor)} fee`;
-    case "none":
-    default:
-      return "0% interest";
-  }
-}
-
-type LoanDirectoryItem = {
-  type: "loan";
-  id: string;
-  loan: Loan;
-  borrower: Borrower | undefined;
-  balance: ReturnType<typeof calculateLoanBalance>;
-  payments: Payment[];
-  createdAt: string;
-};
-
-type BorrowerOnlyDirectoryItem = {
-  type: "borrower_only";
-  id: string;
-  borrower: Borrower;
-  createdAt: string;
-};
-
-type DirectoryItem = LoanDirectoryItem | BorrowerOnlyDirectoryItem;
-
-function getDueBadge(dueDateStr: string | null) {
-  if (!dueDateStr) return { text: "No due date", isOverdue: false };
-  const today = parseLocalDate(getLocalDateString()).getTime();
-  const due = parseLocalDate(dueDateStr).getTime();
-  const diffDays = Math.round((due - today) / (1000 * 60 * 60 * 24));
-  if (diffDays < 0) {
-    return { text: `${Math.abs(diffDays)}d overdue`, isOverdue: true };
-  } else if (diffDays === 0) {
-    return { text: "Due today!", isOverdue: false };
-  } else {
-    return { text: `Due in ${diffDays}d`, isOverdue: false };
-  }
-}
-
 function getOverdueBucket(item: DirectoryItem): number {
   if (item.type === "borrower_only") return 2;
   if (item.balance.isPaid) return 3;
   return item.loan.due_date ? 0 : 1;
 }
-
-const BorrowerOnlyCard = memo(function BorrowerOnlyCard({
-  item,
-  onOpenDetail,
-  onEdit,
-  onDelete,
-  onCreateLoan,
-}: {
-  item: BorrowerOnlyDirectoryItem;
-  onOpenDetail: (borrower: Borrower) => void;
-  onEdit: (borrower: Borrower) => void;
-  onDelete: (borrower: Borrower) => void;
-  onCreateLoan: (borrower: Borrower) => void;
-}) {
-  const { borrower } = item;
-  const initials = getInitials(borrower.name);
-  const metaParts = [borrower.phone, borrower.address].filter(Boolean);
-
-  const menuItems = useMemo<CardActionMenuItem[]>(
-    () => [
-      {
-        key: "details",
-        label: "View Full Details",
-        icon: "person-outline",
-        onPress: () => onOpenDetail(borrower),
-      },
-      {
-        key: "edit",
-        label: "Edit Borrower",
-        icon: "create-outline",
-        onPress: () => onEdit(borrower),
-      },
-      {
-        key: "delete",
-        label: "Delete",
-        icon: "trash-outline",
-        destructive: true,
-        onPress: () => onDelete(borrower),
-      },
-    ],
-    [borrower, onOpenDetail, onEdit, onDelete],
-  );
-
-  return (
-    <Pressable
-      onPress={() => onOpenDetail(borrower)}
-      accessibilityRole="button"
-      accessibilityLabel={`View borrower details for ${borrower.name}`}
-      className="rounded-2xl p-4 bg-white border border-border shadow-xs gap-3 relative overflow-hidden active:opacity-95"
-    >
-      {/* Top-Right: Sticking Status Badge + ⋮ Menu */}
-      <View className="absolute top-0 right-1 flex-row items-start gap-0.5">
-        <View className="px-3 py-1 rounded-b-2xl bg-mint/45 border-b border-x border-border flex-row items-center gap-1.5">
-          <Ionicons name="person" size={12} color={Colors.light.primaryDark} />
-          <Text className="text-[11px] font-extrabold text-forest-900 uppercase tracking-wide">
-            No Loan Yet
-          </Text>
-        </View>
-        <CardActionMenu
-          items={menuItems}
-          accessibilityLabel={`More actions for ${borrower.name}`}
-        />
-      </View>
-
-      <View className="flex-row items-center gap-3 mt-3 pr-9">
-        <View className="w-11 h-11 rounded-full bg-mint/40 border border-border items-center justify-center shrink-0">
-          <Text className="text-sm font-black text-forest-900">{initials}</Text>
-        </View>
-
-        <View className="flex-1 min-w-0">
-          <Text
-            numberOfLines={1}
-            className="text-base font-extrabold text-ink"
-          >
-            {borrower.name}
-          </Text>
-
-          <Text
-            numberOfLines={1}
-            className="text-xs text-slate font-medium mt-0.5"
-          >
-            {metaParts.length > 0
-              ? metaParts.join(" • ")
-              : "Registered borrower"}
-          </Text>
-        </View>
-      </View>
-
-      <Pressable
-        className="py-2.5 px-4 rounded-xl bg-forest-900 flex-row items-center justify-center gap-2 active:opacity-90"
-        onPress={(e) => {
-          e.stopPropagation();
-          onCreateLoan(borrower);
-        }}
-        accessibilityRole="button"
-        accessibilityLabel={`Create loan for ${borrower.name}`}
-      >
-        <Ionicons
-          name="add-circle-outline"
-          size={16}
-          color={Colors.light.card}
-        />
-        <Text className="text-white text-xs font-extrabold tracking-wide uppercase">
-          Create Loan
-        </Text>
-      </Pressable>
-    </Pressable>
-  );
-});
-
-const LoanCard = memo(function LoanCard({
-  item,
-  onOpenDetail,
-  onOpenBorrowerDetail,
-  onEditBorrower,
-  onDeleteLoan,
-  onOpenPay,
-}: {
-  item: LoanDirectoryItem;
-  onOpenDetail: (loan: Loan) => void;
-  onOpenBorrowerDetail: (borrower: Borrower) => void;
-  onEditBorrower: (borrower: Borrower) => void;
-  onDeleteLoan: (loan: Loan, borrowerName: string) => void;
-  onOpenPay: (loan: Loan) => void;
-}) {
-  const { loan, borrower, balance } = item;
-  const isPaid = balance.isPaid;
-  const percentPaid =
-    balance.totalOwedMinor > 0
-      ? Math.min(
-          100,
-          Math.round((balance.totalPaidMinor / balance.totalOwedMinor) * 100),
-        )
-      : 100;
-  const dueInfo = getDueBadge(loan.due_date);
-  const borrowerName = borrower?.name || "Unknown Borrower";
-  const initials = getInitials(borrowerName);
-  const interestBadge = formatInterestBadge(loan);
-
-  const menuItems = useMemo<CardActionMenuItem[]>(
-    () => [
-      ...(borrower
-        ? [
-            {
-              key: "details",
-              label: "View Full Details",
-              icon: "person-outline" as const,
-              onPress: () => onOpenBorrowerDetail(borrower),
-            },
-            {
-              key: "edit",
-              label: "Edit Borrower",
-              icon: "create-outline" as const,
-              onPress: () => onEditBorrower(borrower),
-            },
-          ]
-        : []),
-      {
-        key: "delete",
-        label: "Delete Loan",
-        icon: "trash-outline",
-        destructive: true,
-        onPress: () => onDeleteLoan(loan, borrowerName),
-      },
-    ],
-    [
-      borrower,
-      borrowerName,
-      loan,
-      onOpenBorrowerDetail,
-      onEditBorrower,
-      onDeleteLoan,
-    ],
-  );
-
-  return (
-    <Pressable
-      onPress={() => onOpenDetail(loan)}
-      accessibilityRole="button"
-      accessibilityLabel={`View loan details for ${borrowerName}`}
-      className={`rounded-2xl p-4 border shadow-xs gap-3 relative overflow-hidden active:opacity-95 ${
-        isPaid ? "bg-white/85 border-border/80" : "bg-white border-border"
-      }`}
-    >
-      {/* Top-Right: Sticking Status Badge + ⋮ Menu */}
-      <View className="absolute top-0 right-1 flex-row items-start gap-0.5">
-        {isPaid ? (
-          <View className="px-3 py-1 rounded-b-2xl bg-emerald-100 border-b border-x border-emerald-300 flex-row items-center gap-1.5">
-            <Ionicons
-              name="checkmark-circle"
-              size={13}
-              color={Colors.light.success}
-            />
-            <Text className="text-[11px] font-black text-emerald-900 uppercase tracking-wide">
-              Settled
-            </Text>
-          </View>
-        ) : balance.isOverdue ? (
-          <View className="px-3 py-1 rounded-b-2xl bg-red-100 border-b border-x border-red-300 flex-row items-center gap-1.5">
-            <Ionicons
-              name="alert-circle"
-              size={13}
-              color={Colors.light.danger}
-            />
-            <Text className="text-[11px] font-black text-red-900 uppercase tracking-wide">
-              {dueInfo.text}
-            </Text>
-          </View>
-        ) : (
-          <View className="px-3 py-1 rounded-b-2xl bg-mint/50 border-b border-x border-border flex-row items-center gap-1.5">
-            <Ionicons
-              name="time-outline"
-              size={13}
-              color={Colors.light.primaryDark}
-            />
-            <Text className="text-[11px] font-extrabold text-forest-900 uppercase tracking-wide">
-              {dueInfo.text}
-            </Text>
-          </View>
-        )}
-
-        <CardActionMenu
-          items={menuItems}
-          accessibilityLabel={`More actions for ${borrowerName}`}
-        />
-      </View>
-
-      {/* Zone 1: Borrower Identity (clears top sticking badge without clipping long names) */}
-      <View className="flex-row items-center gap-3 mt-3 pr-9">
-        <View
-          className="w-11 h-11 rounded-full items-center justify-center border shrink-0"
-          style={{
-            backgroundColor: balance.isOverdue
-              ? "#FEF2F2"
-              : isPaid
-                ? "#ECFDF5"
-                : "rgba(205, 245, 216, 0.4)",
-            borderColor: balance.isOverdue
-              ? "#FECACA"
-              : isPaid
-                ? "#A7F3D0"
-                : "#D4E8DC",
-          }}
-        >
-          <Text
-            className={`text-sm font-black ${
-              balance.isOverdue
-                ? "text-danger"
-                : isPaid
-                  ? "text-emerald-800"
-                  : "text-forest-900"
-            }`}
-          >
-            {initials}
-          </Text>
-        </View>
-
-        <View className="flex-1 min-w-0">
-          <Text
-            numberOfLines={1}
-            className="text-base font-extrabold text-ink"
-          >
-            {borrowerName}
-          </Text>
-
-          <Text
-            numberOfLines={1}
-            className="text-xs text-slate font-medium mt-0.5"
-          >
-            Lent {formatShortDate(loan.loan_date)}
-            {loan.due_date ? `  •  Due ${formatShortDate(loan.due_date)}` : ""}
-          </Text>
-        </View>
-      </View>
-
-      {/* Zone 2: Flat Financial Summary */}
-      <View className="pt-3 border-t border-slate-100 gap-2.5">
-        <View className="flex-row items-center justify-between gap-2">
-          <View className="flex-1">
-            <Text
-              numberOfLines={1}
-              className="text-[11px] font-semibold text-slate"
-            >
-              {isPaid ? "Total Paid" : "Remaining Balance"} ·{" "}
-              <Text className="font-bold text-forest-900">{interestBadge}</Text>
-            </Text>
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.75}
-              style={{ fontVariant: ["tabular-nums"] }}
-              className={`text-2xl font-black tracking-tight mt-0.5 ${
-                balance.isOverdue
-                  ? "text-danger"
-                  : isPaid
-                    ? "text-emerald-700"
-                    : "text-forest-900"
-              }`}
-            >
-              {formatPHP(
-                isPaid ? balance.totalOwedMinor : balance.remainingBalanceMinor,
-              )}
-            </Text>
-          </View>
-
-          {isPaid ? (
-            <View
-              pointerEvents="none"
-              style={styles.paidStampBox}
-              className="shrink-0"
-            >
-              <Text style={styles.paidStampTitle}>PAID</Text>
-              <Text style={styles.paidStampSub}>FULLY SETTLED</Text>
-            </View>
-          ) : (
-            <View className="items-end shrink-0">
-              <Text className="text-[11px] font-semibold text-slate">
-                Total Owed
-              </Text>
-              <Text
-                style={{ fontVariant: ["tabular-nums"] }}
-                className="text-sm font-extrabold text-ink mt-0.5"
-              >
-                {formatPHP(balance.totalOwedMinor)}
-              </Text>
-            </View>
-          )}
-        </View>
-
-        {/* Progress Track (active loans only) */}
-        {!isPaid && (
-          <View className="gap-1">
-            <View className="h-1.5 rounded-full bg-slate-200 overflow-hidden">
-              <View
-                className={`h-full rounded-full ${
-                  balance.isOverdue ? "bg-amber-500" : "bg-bai"
-                }`}
-                style={{ width: `${percentPaid}%` }}
-              />
-            </View>
-            <View className="flex-row justify-between items-center">
-              <Text
-                style={{ fontVariant: ["tabular-nums"] }}
-                className="text-xs font-medium text-slate"
-              >
-                Paid{" "}
-                <Text className="font-bold text-ink">
-                  {formatPHP(balance.totalPaidMinor)}
-                </Text>
-              </Text>
-              <Text
-                style={{ fontVariant: ["tabular-nums"] }}
-                className="text-xs font-bold text-bai"
-              >
-                {percentPaid}%
-              </Text>
-            </View>
-          </View>
-        )}
-      </View>
-
-      {/* Zone 3: Single Primary Action (unpaid loans only; tap card for details) */}
-      {!isPaid && (
-        <Pressable
-          className="py-2.5 rounded-xl bg-bai flex-row items-center justify-center gap-1.5 active:opacity-90"
-          onPress={(e) => {
-            e.stopPropagation();
-            onOpenPay(loan);
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={`Record payment for ${borrowerName}`}
-        >
-          <Ionicons name="cash-outline" size={16} color={Colors.light.card} />
-          <Text className="text-xs font-extrabold text-white">
-            Record Payment
-          </Text>
-        </Pressable>
-      )}
-    </Pressable>
-  );
-});
 
 export default function BorrowersScreen() {
   const navigation = useNavigation<any>();
@@ -560,6 +98,12 @@ export default function BorrowersScreen() {
   const [isBorrowerDetailVisible, setIsBorrowerDetailVisible] = useState(false);
   const [selectedBorrowerForDetail, setSelectedBorrowerForDetail] =
     useState<Borrower | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<
+    | { kind: "loan"; loan: Loan; borrowerName: string }
+    | { kind: "borrower"; borrower: Borrower }
+    | null
+  >(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     if (params.action === "new_borrower") {
@@ -791,41 +335,28 @@ export default function BorrowersScreen() {
     [db, loadData],
   );
 
-  const confirmDeleteLoan = useCallback(
-    (loan: Loan, borrowerName: string) => {
-      Alert.alert(
-        "Delete Loan",
-        `Remove this loan record for ${borrowerName}? This cannot be undone.`,
-        [
-          { text: "Cancel", style: "cancel" },
-          {
-            text: "Delete",
-            style: "destructive",
-            onPress: () => handleDeleteLoan(loan),
-          },
-        ],
-      );
-    },
-    [handleDeleteLoan],
-  );
+  const confirmDeleteLoan = useCallback((loan: Loan, borrowerName: string) => {
+    setPendingDelete({ kind: "loan", loan, borrowerName });
+  }, []);
 
-  const confirmDeleteBorrower = useCallback(
-    (borrower: Borrower) => {
-      Alert.alert(
-        "Delete Borrower",
-        `Remove ${borrower.name} from your borrowers list?`,
-        [
-          { text: "Cancel", style: "cancel" },
-          {
-            text: "Delete",
-            style: "destructive",
-            onPress: () => handleDeleteBorrower(borrower),
-          },
-        ],
-      );
-    },
-    [handleDeleteBorrower],
-  );
+  const confirmDeleteBorrower = useCallback((borrower: Borrower) => {
+    setPendingDelete({ kind: "borrower", borrower });
+  }, []);
+
+  const handleConfirmDelete = useCallback(async () => {
+    if (!pendingDelete || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      if (pendingDelete.kind === "loan") {
+        await handleDeleteLoan(pendingDelete.loan);
+      } else {
+        await handleDeleteBorrower(pendingDelete.borrower);
+      }
+      setPendingDelete(null);
+    } finally {
+      setIsDeleting(false);
+    }
+  }, [pendingDelete, isDeleting, handleDeleteLoan, handleDeleteBorrower]);
 
   const handleOpenDetail = useCallback((loan: Loan) => {
     setSelectedLoanForDetail(loan);
@@ -926,9 +457,17 @@ export default function BorrowersScreen() {
         </View>
 
         {/* Main List */}
-        <FlatList
-          data={sortedAndFilteredItems}
-          keyExtractor={(item) => item.id}
+        <KeyboardAvoidingView
+          behavior="padding"
+          keyboardVerticalOffset={Platform.OS === "ios" ? 12 : 0}
+          className="flex-1"
+        >
+          <FlatList
+            data={sortedAndFilteredItems}
+            keyExtractor={(item) => item.id}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
           ListHeaderComponent={
             <View className="mb-2 gap-3">
               {/* Ledger Summary Hero Card */}
@@ -1212,18 +751,26 @@ export default function BorrowersScreen() {
                 {[0, 1, 2].map((idx) => (
                   <View
                     key={idx}
-                    className="rounded-2xl p-4 bg-white/80 border border-border/70 gap-3"
+                    className="rounded-2xl bg-white border overflow-hidden"
+                    style={{ borderColor: "#B8DFC5" }}
                   >
-                    <View className="flex-row items-center gap-3">
-                      <View className="w-11 h-11 rounded-full bg-mint/40" />
-                      <View className="flex-1 gap-2">
-                        <View className="h-4 w-36 rounded-md bg-mint/45" />
+                    <View className="px-4 pt-3.5 pb-3 gap-2.5">
+                      <View className="gap-1.5">
+                        <View className="h-4 w-40 rounded-md bg-mint/50" />
                         <View className="h-3 w-48 rounded-md bg-slate-200/80" />
                       </View>
+                      <View className="h-5 w-24 rounded-full bg-mint/40" />
                     </View>
-                    <View className="pt-3 border-t border-slate-100 gap-2">
-                      <View className="h-6 w-32 rounded-md bg-mint/40" />
-                      <View className="h-1.5 w-full rounded-full bg-slate-200/70" />
+                    <View
+                      className="px-4 py-3.5 border-t gap-3"
+                      style={{
+                        backgroundColor: "#F1FAF4",
+                        borderTopColor: "#D5ECDD",
+                      }}
+                    >
+                      <View className="h-7 w-36 rounded-md bg-mint/50" />
+                      <View className="h-2 w-full rounded-full bg-mint/40" />
+                      <View className="h-12 w-full rounded-xl bg-mint/55" />
                     </View>
                   </View>
                 ))}
@@ -1263,7 +810,8 @@ export default function BorrowersScreen() {
             )
           }
           renderItem={renderItem}
-        />
+          />
+        </KeyboardAvoidingView>
 
         {/* Add / Edit Borrower Modal */}
         {isBorrowerModalVisible && (
@@ -1276,6 +824,15 @@ export default function BorrowersScreen() {
               loadData();
             }}
             onSuccess={() => loadData()}
+            onAddTransaction={(borrower) => {
+              setBorrowers((prev) =>
+                prev.some((b) => b.id === borrower.id)
+                  ? prev
+                  : [borrower, ...prev],
+              );
+              setSelectedBorrowerForLoan(borrower);
+              setIsLoanModalVisible(true);
+            }}
             onDelete={() => loadData()}
           />
         )}
@@ -1380,6 +937,27 @@ export default function BorrowersScreen() {
             onSuccess={() => loadData()}
           />
         )}
+
+        {/* Branded Delete Confirmation Modal */}
+        <ConfirmModal
+          visible={pendingDelete !== null}
+          title={
+            pendingDelete?.kind === "loan" ? "Delete Loan?" : "Delete Borrower?"
+          }
+          message={
+            pendingDelete?.kind === "loan"
+              ? `Remove this ${formatPHP(pendingDelete.loan.principal_minor)} loan record for ${pendingDelete.borrowerName}? This cannot be undone.`
+              : pendingDelete?.kind === "borrower"
+                ? `Remove ${pendingDelete.borrower.name} from your borrowers list?`
+                : ""
+          }
+          confirmText={
+            pendingDelete?.kind === "loan" ? "Delete Loan" : "Delete Borrower"
+          }
+          loading={isDeleting}
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={handleConfirmDelete}
+        />
       </SafeAreaView>
     </View>
   );
@@ -1458,31 +1036,5 @@ const styles = StyleSheet.create({
   },
   badgeTextDefault: {
     color: Colors.light.primaryDark,
-  },
-  paidStampBox: {
-    transform: [{ rotate: "-8deg" }],
-    borderWidth: 2,
-    borderStyle: "dashed",
-    borderColor: Colors.light.success,
-    backgroundColor: "rgba(236, 253, 245, 0.72)",
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  paidStampTitle: {
-    fontSize: 20,
-    fontWeight: "900",
-    letterSpacing: 3.5,
-    color: Colors.light.success,
-    lineHeight: 22,
-  },
-  paidStampSub: {
-    fontSize: 8,
-    fontWeight: "900",
-    letterSpacing: 1.5,
-    color: Colors.light.success,
-    marginTop: 1,
   },
 });

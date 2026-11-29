@@ -11,6 +11,10 @@ export interface FeedbackModalProps {
   message: string;
   buttonText?: string;
   onClose: () => void;
+  onPrimaryPress?: () => void;
+  primaryIcon?: React.ComponentProps<typeof Ionicons>["name"];
+  secondaryButtonText?: string;
+  onSecondaryPress?: () => void;
 }
 
 export function FeedbackModal({
@@ -21,10 +25,14 @@ export function FeedbackModal({
   message,
   buttonText = "Continue",
   onClose,
+  onPrimaryPress,
+  primaryIcon,
+  secondaryButtonText,
+  onSecondaryPress,
 }: FeedbackModalProps) {
   if (!visible) return null;
 
-  const defaultMood: FrogMood = type === "success" ? "celebrate" : "thinking";
+  const defaultMood: FrogMood = type === "success" ? "celebrate" : "error";
   const frogMood = mood || defaultMood;
   const isSuccess = type === "success";
 
@@ -67,18 +75,36 @@ export function FeedbackModal({
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.message}>{message}</Text>
 
-        {/* Action Button */}
-        <Pressable
-          style={({ pressed }) => [
-            styles.button,
-            isSuccess ? styles.successButton : styles.errorButton,
-            pressed && styles.buttonPressed,
-          ]}
-          onPress={onClose}
-          accessibilityRole="button"
-        >
-          <Text style={styles.buttonText}>{buttonText}</Text>
-        </Pressable>
+        {/* Action Buttons */}
+        {/* Background lives on inner Views: style functions on Pressable get dropped by NativeWind interop. */}
+        <View style={styles.actions}>
+          <Pressable
+            onPress={onPrimaryPress ?? onClose}
+            accessibilityRole="button"
+          >
+            <View
+              style={[
+                styles.button,
+                isSuccess ? styles.successButton : styles.errorButton,
+              ]}
+            >
+              {primaryIcon && (
+                <Ionicons name={primaryIcon} size={20} color="#FFFFFF" />
+              )}
+              <Text style={styles.buttonText}>{buttonText}</Text>
+            </View>
+          </Pressable>
+
+          {secondaryButtonText && onSecondaryPress && (
+            <Pressable onPress={onSecondaryPress} accessibilityRole="button">
+              <View style={styles.secondaryButton}>
+                <Text style={styles.secondaryButtonText}>
+                  {secondaryButtonText}
+                </Text>
+              </View>
+            </Pressable>
+          )}
+        </View>
       </Pressable>
     </Pressable>
   );
@@ -96,6 +122,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     padding: 24,
     zIndex: 9999,
+    elevation: 50,
   },
   card: {
     width: "100%",
@@ -176,10 +203,21 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     paddingHorizontal: 8,
   },
+  actions: {
+    width: "100%",
+    gap: 10,
+    padding: 10,
+    borderRadius: 20,
+    backgroundColor: "#F4F8F6",
+    borderWidth: 1,
+    borderColor: "#E2ECE7",
+  },
   button: {
     width: "100%",
-    minHeight: 48,
+    minHeight: 52,
     borderRadius: 16,
+    flexDirection: "row",
+    gap: 8,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -189,13 +227,26 @@ const styles = StyleSheet.create({
   errorButton: {
     backgroundColor: "#B91C1C",
   },
-  buttonPressed: {
-    opacity: 0.88,
-  },
   buttonText: {
     color: "#FFFFFF",
     fontSize: 14,
     fontWeight: "800",
     letterSpacing: 0.4,
+  },
+  secondaryButton: {
+    width: "100%",
+    minHeight: 48,
+    borderRadius: 16,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1.5,
+    borderColor: "#173D35",
+  },
+  secondaryButtonText: {
+    color: "#173D35",
+    fontSize: 14,
+    fontWeight: "800",
+    letterSpacing: 0.3,
   },
 });

@@ -28,6 +28,7 @@ import {
 } from "@/components/monthly-bar-chart";
 import DashboardBg from "@/assets/images/DASHBOARD_BG.svg";
 import PautangBaiLogo from "@/assets/images/PAUTANGBAI_LOGO.svg";
+import { Colors } from "@/constants/theme";
 
 export default function AnalyticsScreen() {
   const navigation = useNavigation<any>();
@@ -332,7 +333,10 @@ export default function AnalyticsScreen() {
 
           {/* Quick Cash Flow Snapshot Card */}
           <View className="flex-row gap-3">
-            <View className="flex-1 p-4 rounded-2xl bg-white border border-border">
+            <View
+              style={[analyticsStyles.cardShadow, { borderColor: "#95CCA7" }]}
+              className="flex-1 p-4 rounded-2xl bg-white border"
+            >
               <View className="flex-row items-center gap-1.5 mb-1">
                 <View className="w-2 h-2 rounded-full bg-emerald-600" />
                 <Text className="text-[11px] font-bold text-slate uppercase">
@@ -343,12 +347,15 @@ export default function AnalyticsScreen() {
                 value={totalPaidMinor}
                 className="text-lg font-black text-forest-900"
               />
-              <Text className="text-[10px] text-slate-500 mt-0.5">
+              <Text className="text-[10px] text-slate mt-0.5">
                 Principal + tubo collected
               </Text>
             </View>
 
-            <View className="flex-1 p-4 rounded-2xl bg-white border border-border">
+            <View
+              style={[analyticsStyles.cardShadow, { borderColor: "#95CCA7" }]}
+              className="flex-1 p-4 rounded-2xl bg-white border"
+            >
               <View className="flex-row items-center gap-1.5 mb-1">
                 <View className="w-2 h-2 rounded-full bg-amber-500" />
                 <Text className="text-[11px] font-bold text-slate uppercase">
@@ -359,7 +366,7 @@ export default function AnalyticsScreen() {
                 value={totalRemainingBalanceMinor}
                 className="text-lg font-black text-ink"
               />
-              <Text className="text-[10px] text-slate-500 mt-0.5">
+              <Text className="text-[10px] text-slate mt-0.5">
                 Remaining debt in field
               </Text>
             </View>
@@ -369,9 +376,12 @@ export default function AnalyticsScreen() {
           <MonthlyBarChart data={monthlyChartData} />
 
           {/* Puhunan (Capital) Health Card */}
-          <View className="rounded-3xl p-5 bg-white border border-border gap-3.5">
-            <View className="flex-row justify-between items-center">
-              <View>
+          <View
+            style={[analyticsStyles.cardShadow, { borderColor: "#95CCA7" }]}
+            className="rounded-2xl bg-white border overflow-hidden"
+          >
+            <View className="px-4 pt-4 pb-3 flex-row justify-between items-center bg-white">
+              <View className="flex-1 pr-2">
                 <Text className="text-base font-black text-forest-900">
                   Puhunan (Capital) Health
                 </Text>
@@ -379,73 +389,111 @@ export default function AnalyticsScreen() {
                   Original money lent out vs money that returned
                 </Text>
               </View>
-              <View className="w-9 h-9 rounded-2xl bg-forest-900/10 items-center justify-center">
-                <Ionicons name="wallet-outline" size={18} color="#173D35" />
-              </View>
-            </View>
-
-            <View className="flex-row gap-3 pt-1">
-              {/* Puhunan sa Gawas */}
-              <View className="flex-1 p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200">
-                <Text className="text-[11px] font-black text-amber-950 uppercase tracking-wide mb-1">
-                  Puhunan sa Gawas
-                </Text>
-                <Text
-                  style={{ fontVariant: ["tabular-nums"] }}
-                  className="text-lg font-black text-ink"
-                  numberOfLines={1}
-                >
-                  {formatPHP(outstandingCapitalMinor)}
-                </Text>
-                <Text className="text-[10px] text-amber-800 font-medium mt-0.5">
-                  Still with borrowers
-                </Text>
-              </View>
-
-              {/* Puhunan Nabawi */}
-              <View className="flex-1 p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200">
-                <Text className="text-[11px] font-black text-emerald-950 uppercase tracking-wide mb-1">
-                  Puhunan Nabawi
-                </Text>
-                <Text
-                  style={{ fontVariant: ["tabular-nums"] }}
-                  className="text-lg font-black text-emerald-800"
-                  numberOfLines={1}
-                >
-                  {formatPHP(totalPrincipalPaidMinor)}
-                </Text>
-                <Text className="text-[10px] text-emerald-800 font-medium mt-0.5">
-                  Back in your pocket
-                </Text>
-              </View>
-            </View>
-
-            {/* Recovery Progress Bar */}
-            <View className="gap-1.5 pt-1">
-              <View className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
-                <View
-                  className="h-full rounded-full bg-emerald-600"
-                  style={{ width: `${capitalRecoveryPercent}%` }}
+              <View
+                className="w-9 h-9 rounded-xl items-center justify-center shrink-0"
+                style={{ backgroundColor: "#E8F6EE" }}
+              >
+                <Ionicons
+                  name="wallet-outline"
+                  size={18}
+                  color={Colors.light.primaryDark}
                 />
               </View>
-              <View className="flex-row justify-between items-center">
-                <Text className="text-xs text-slate font-medium">
-                  Total Principal Lent:{" "}
-                  <Text className="font-bold text-ink">
-                    {formatPHP(totalPrincipalLentMinor)}
+            </View>
+
+            <View
+              className="px-4 py-3.5 border-t gap-3"
+              style={{
+                backgroundColor: "#F1FAF4",
+                borderTopColor: "#D5ECDD",
+              }}
+            >
+              <View className="flex-row items-center">
+                {/* Puhunan sa Gawas */}
+                <View className="flex-1 pr-3">
+                  <Text
+                    className="text-[11px] font-extrabold uppercase tracking-wide mb-0.5"
+                    style={{ color: "#78350F" }}
+                  >
+                    Puhunan sa Gawas
                   </Text>
-                </Text>
-                <Text className="text-xs font-black text-emerald-700">
-                  {capitalRecoveryPercent}% Recovered
-                </Text>
+                  <Text
+                    style={{ fontVariant: ["tabular-nums"] }}
+                    className="text-lg font-black text-ink"
+                    numberOfLines={1}
+                  >
+                    {formatPHP(outstandingCapitalMinor)}
+                  </Text>
+                  <Text
+                    className="text-[11px] font-medium mt-0.5"
+                    style={{ color: "#4A6157" }}
+                  >
+                    Still with borrowers
+                  </Text>
+                </View>
+
+                <View
+                  className="w-px self-stretch my-1"
+                  style={{ backgroundColor: "#D5ECDD" }}
+                />
+
+                {/* Puhunan Nabawi */}
+                <View className="flex-1 pl-3">
+                  <Text className="text-[11px] font-extrabold text-forest-900 uppercase tracking-wide mb-0.5">
+                    Puhunan Nabawi
+                  </Text>
+                  <Text
+                    style={{ fontVariant: ["tabular-nums"] }}
+                    className="text-lg font-black text-emerald-800"
+                    numberOfLines={1}
+                  >
+                    {formatPHP(totalPrincipalPaidMinor)}
+                  </Text>
+                  <Text
+                    className="text-[11px] font-medium mt-0.5"
+                    style={{ color: "#4A6157" }}
+                  >
+                    Back in your pocket
+                  </Text>
+                </View>
+              </View>
+
+              {/* Recovery Progress Bar */}
+              <View className="gap-1.5 pt-1">
+                <View
+                  className="h-2 rounded-full overflow-hidden"
+                  style={{ backgroundColor: "#D5ECDD" }}
+                >
+                  <View
+                    className="h-full rounded-full bg-bai"
+                    style={{ width: `${capitalRecoveryPercent}%` }}
+                  />
+                </View>
+                <View className="flex-row justify-between items-center">
+                  <Text
+                    className="text-xs font-medium"
+                    style={{ color: "#4A6157" }}
+                  >
+                    Total Principal Lent:{" "}
+                    <Text className="font-bold text-ink">
+                      {formatPHP(totalPrincipalLentMinor)}
+                    </Text>
+                  </Text>
+                  <Text className="text-xs font-black text-bai">
+                    {capitalRecoveryPercent}% Recovered
+                  </Text>
+                </View>
               </View>
             </View>
           </View>
 
           {/* Tubo (Profit) Breakdown Card */}
-          <View className="rounded-3xl p-5 bg-white border border-border gap-3.5">
-            <View className="flex-row justify-between items-center">
-              <View>
+          <View
+            style={[analyticsStyles.cardShadow, { borderColor: "#95CCA7" }]}
+            className="rounded-2xl bg-white border overflow-hidden"
+          >
+            <View className="px-4 pt-4 pb-3 flex-row justify-between items-center bg-white">
+              <View className="flex-1 pr-2">
                 <Text className="text-base font-black text-forest-900">
                   Tubo (Profit) Breakdown
                 </Text>
@@ -453,65 +501,100 @@ export default function AnalyticsScreen() {
                   Collected earnings vs remaining expected interest
                 </Text>
               </View>
-              <View className="w-9 h-9 rounded-2xl bg-emerald-100 items-center justify-center">
-                <Ionicons name="trending-up" size={18} color="#047857" />
-              </View>
-            </View>
-
-            <View className="flex-row gap-3 pt-1">
-              {/* Tubo Nadawat */}
-              <View className="flex-1 p-3.5 rounded-2xl bg-mint/30 border border-border">
-                <Text className="text-[11px] font-black text-forest-900 uppercase tracking-wide mb-1">
-                  Tubo Nadawat
-                </Text>
-                <Text
-                  style={{ fontVariant: ["tabular-nums"] }}
-                  className="text-lg font-black text-forest-900"
-                  numberOfLines={1}
-                >
-                  {formatPHP(totalInterestEarnedMinor)}
-                </Text>
-                <Text className="text-[10px] text-forest-900/80 font-medium mt-0.5">
-                  Collected profit
-                </Text>
-              </View>
-
-              {/* Tubo Paabuton */}
-              <View className="flex-1 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
-                <Text className="text-[11px] font-black text-slate-700 uppercase tracking-wide mb-1">
-                  Tubo Paabuton
-                </Text>
-                <Text
-                  style={{ fontVariant: ["tabular-nums"] }}
-                  className="text-lg font-black text-ink"
-                  numberOfLines={1}
-                >
-                  {formatPHP(uncollectedInterestMinor)}
-                </Text>
-                <Text className="text-[10px] text-slate font-medium mt-0.5">
-                  Pending upon full pay
-                </Text>
-              </View>
-            </View>
-
-            {/* Profit Realization Progress Bar */}
-            <View className="gap-1.5 pt-1">
-              <View className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
-                <View
-                  className="h-full rounded-full bg-bai"
-                  style={{ width: `${totalProfitRealizedPercent}%` }}
+              <View
+                className="w-9 h-9 rounded-xl items-center justify-center shrink-0"
+                style={{ backgroundColor: "#E8F6EE" }}
+              >
+                <Ionicons
+                  name="trending-up"
+                  size={18}
+                  color={Colors.light.primary}
                 />
               </View>
-              <View className="flex-row justify-between items-center">
-                <Text className="text-xs text-slate font-medium">
-                  Total Expected Profit:{" "}
-                  <Text className="font-bold text-ink">
-                    {formatPHP(totalProjectedProfitMinor)}
+            </View>
+
+            <View
+              className="px-4 py-3.5 border-t gap-3"
+              style={{
+                backgroundColor: "#F1FAF4",
+                borderTopColor: "#D5ECDD",
+              }}
+            >
+              <View className="flex-row items-center">
+                {/* Tubo Nadawat */}
+                <View className="flex-1 pr-3">
+                  <Text className="text-[11px] font-extrabold text-forest-900 uppercase tracking-wide mb-0.5">
+                    Tubo Nadawat
                   </Text>
-                </Text>
-                <Text className="text-xs font-black text-bai">
-                  {totalProfitRealizedPercent}% Realized
-                </Text>
+                  <Text
+                    style={{ fontVariant: ["tabular-nums"] }}
+                    className="text-lg font-black text-forest-900"
+                    numberOfLines={1}
+                  >
+                    {formatPHP(totalInterestEarnedMinor)}
+                  </Text>
+                  <Text
+                    className="text-[11px] font-medium mt-0.5"
+                    style={{ color: "#4A6157" }}
+                  >
+                    Collected profit
+                  </Text>
+                </View>
+
+                <View
+                  className="w-px self-stretch my-1"
+                  style={{ backgroundColor: "#D5ECDD" }}
+                />
+
+                {/* Tubo Paabuton */}
+                <View className="flex-1 pl-3">
+                  <Text
+                    className="text-[11px] font-extrabold uppercase tracking-wide mb-0.5"
+                    style={{ color: "#4A6157" }}
+                  >
+                    Tubo Paabuton
+                  </Text>
+                  <Text
+                    style={{ fontVariant: ["tabular-nums"] }}
+                    className="text-lg font-black text-ink"
+                    numberOfLines={1}
+                  >
+                    {formatPHP(uncollectedInterestMinor)}
+                  </Text>
+                  <Text
+                    className="text-[11px] font-medium mt-0.5"
+                    style={{ color: "#4A6157" }}
+                  >
+                    Pending upon full pay
+                  </Text>
+                </View>
+              </View>
+
+              {/* Profit Realization Progress Bar */}
+              <View className="gap-1.5 pt-1">
+                <View
+                  className="h-2 rounded-full overflow-hidden"
+                  style={{ backgroundColor: "#D5ECDD" }}
+                >
+                  <View
+                    className="h-full rounded-full bg-bai"
+                    style={{ width: `${totalProfitRealizedPercent}%` }}
+                  />
+                </View>
+                <View className="flex-row justify-between items-center">
+                  <Text
+                    className="text-xs font-medium"
+                    style={{ color: "#4A6157" }}
+                  >
+                    Total Expected Profit:{" "}
+                    <Text className="font-bold text-ink">
+                      {formatPHP(totalProjectedProfitMinor)}
+                    </Text>
+                  </Text>
+                  <Text className="text-xs font-black text-bai">
+                    {totalProfitRealizedPercent}% Realized
+                  </Text>
+                </View>
               </View>
             </View>
           </View>
@@ -523,7 +606,10 @@ export default function AnalyticsScreen() {
             </Text>
 
             <View className="flex-row gap-3">
-              <View className="flex-1 p-4 rounded-2xl bg-white border border-border">
+              <View
+                style={[analyticsStyles.cardShadow, { borderColor: "#95CCA7" }]}
+                className="flex-1 p-4 rounded-2xl bg-white border"
+              >
                 <View className="flex-row justify-between items-center mb-1">
                   <Text className="text-xs text-slate font-medium">
                     Total Released
@@ -531,18 +617,24 @@ export default function AnalyticsScreen() {
                   <Ionicons
                     name="documents-outline"
                     size={15}
-                    color="#173D35"
+                    color={Colors.light.primaryDark}
                   />
                 </View>
-                <Text className="text-xl font-black text-ink">
+                <Text
+                  style={{ fontVariant: ["tabular-nums"] }}
+                  className="text-xl font-black text-ink"
+                >
                   {validLoans.length}
                 </Text>
-                <Text className="text-[11px] text-slate-500 mt-0.5">
+                <Text className="text-[11px] text-slate mt-0.5">
                   {borrowers.length} total debtors
                 </Text>
               </View>
 
-              <View className="flex-1 p-4 rounded-2xl bg-white border border-border">
+              <View
+                style={[analyticsStyles.cardShadow, { borderColor: "#95CCA7" }]}
+                className="flex-1 p-4 rounded-2xl bg-white border"
+              >
                 <View className="flex-row justify-between items-center mb-1">
                   <Text className="text-xs text-slate font-medium">
                     Fully Settled
@@ -550,10 +642,13 @@ export default function AnalyticsScreen() {
                   <Ionicons
                     name="checkmark-circle-outline"
                     size={16}
-                    color="#15803D"
+                    color={Colors.light.success}
                   />
                 </View>
-                <Text className="text-xl font-black text-emerald-700">
+                <Text
+                  style={{ fontVariant: ["tabular-nums"] }}
+                  className="text-xl font-black text-emerald-700"
+                >
                   {settledLoansCount}
                 </Text>
                 <Text className="text-[11px] text-emerald-800 font-medium mt-0.5">
@@ -563,22 +658,43 @@ export default function AnalyticsScreen() {
             </View>
 
             <View className="flex-row gap-3">
-              <View className="flex-1 p-4 rounded-2xl bg-white border border-border">
+              <View
+                style={[analyticsStyles.cardShadow, { borderColor: "#95CCA7" }]}
+                className="flex-1 p-4 rounded-2xl bg-white border"
+              >
                 <View className="flex-row justify-between items-center mb-1">
                   <Text className="text-xs text-slate font-medium">
                     Currently Active
                   </Text>
-                  <Ionicons name="time-outline" size={15} color="#287A63" />
+                  <Ionicons
+                    name="time-outline"
+                    size={15}
+                    color={Colors.light.primary}
+                  />
                 </View>
-                <Text className="text-xl font-black text-forest-900">
+                <Text
+                  style={{ fontVariant: ["tabular-nums"] }}
+                  className="text-xl font-black text-forest-900"
+                >
                   {activeLoansCount}
                 </Text>
-                <Text className="text-[11px] text-slate-500 mt-0.5">
+                <Text
+                  style={{ fontVariant: ["tabular-nums"] }}
+                  className="text-[11px] text-slate mt-0.5"
+                >
                   {formatPHP(totalRemainingBalanceMinor)}
                 </Text>
               </View>
 
-              <View className="flex-1 p-4 rounded-2xl bg-white border border-border">
+              <View
+                style={[
+                  analyticsStyles.cardShadow,
+                  {
+                    borderColor: overdueLoansCount > 0 ? "#E5A8A8" : "#95CCA7",
+                  },
+                ]}
+                className="flex-1 p-4 rounded-2xl bg-white border"
+              >
                 <View className="flex-row justify-between items-center mb-1">
                   <Text className="text-xs text-slate font-medium">
                     Overdue Risk
@@ -586,17 +702,25 @@ export default function AnalyticsScreen() {
                   <Ionicons
                     name="alert-circle-outline"
                     size={16}
-                    color={overdueLoansCount > 0 ? "#DC2626" : "#66716D"}
+                    color={
+                      overdueLoansCount > 0
+                        ? Colors.light.danger
+                        : Colors.light.textSecondary
+                    }
                   />
                 </View>
                 <Text
+                  style={{ fontVariant: ["tabular-nums"] }}
                   className={`text-xl font-black ${
                     overdueLoansCount > 0 ? "text-danger" : "text-ink"
                   }`}
                 >
                   {overdueLoansCount}
                 </Text>
-                <Text className="text-[11px] text-slate-500 mt-0.5">
+                <Text
+                  style={{ fontVariant: ["tabular-nums"] }}
+                  className="text-[11px] text-slate mt-0.5"
+                >
                   {overdueLoansCount > 0
                     ? formatPHP(overdueBalanceMinor)
                     : "No overdue debt"}
@@ -610,7 +734,7 @@ export default function AnalyticsScreen() {
             <Frog
               mood={
                 overdueLoansCount > 0
-                  ? "reminder"
+                  ? "overdue"
                   : validLoans.length === 0
                     ? "empty"
                     : "happy"
@@ -639,3 +763,13 @@ export default function AnalyticsScreen() {
     </View>
   );
 }
+
+const analyticsStyles = StyleSheet.create({
+  cardShadow: {
+    shadowColor: Colors.light.primaryDark,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+});

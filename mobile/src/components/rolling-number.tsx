@@ -66,9 +66,10 @@ export function RollingNumber({
   const hasAnimatedInitial = useRef(false);
   const lastBlurredAtRef = useRef<number | null>(null);
   const valueRef = useRef(value);
-  valueRef.current = value;
 
   useEffect(() => {
+    valueRef.current = value;
+
     if (reducedMotion) {
       animatedValue.value = value;
       return;

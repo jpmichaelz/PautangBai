@@ -75,7 +75,12 @@ export function PaymentFormModal({
     : [];
   const balance = loan
     ? calculateLoanBalance(loan, loanPayments)
-    : { remainingBalanceMinor: 0, interestRemainingMinor: 0, principalRemainingMinor: 0 };
+    : {
+        remainingBalanceMinor: 0,
+        interestRemainingMinor: 0,
+        principalRemainingMinor: 0,
+        isOverdue: false,
+      };
 
   const parsedPay = parseFloat(payAmountInput.replace(/,/g, "")) || 0;
   const payAmountMinor = Math.round(parsedPay * 100);
@@ -234,7 +239,8 @@ export function PaymentFormModal({
     >
       <SafeAreaView className="flex-1 bg-paper" edges={["top", "bottom"]}>
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior="padding"
+          keyboardVerticalOffset={Platform.OS === "ios" ? 12 : 0}
           className="flex-1 relative"
         >
           {/* Top Header Bar */}
@@ -261,13 +267,15 @@ export function PaymentFormModal({
             className="flex-1 px-5"
             contentContainerStyle={{ paddingTop: 8, paddingBottom: 24 }}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
           >
             {/* Mascot Header */}
             <View className="items-center mb-4">
               <Frog
                 mood={
                   isOverpaid
-                    ? "thinking"
+                    ? "warning"
                     : payAmountMinor > 0
                     ? "celebrate"
                     : "payment"
@@ -281,23 +289,58 @@ export function PaymentFormModal({
 
             {/* Borrower & Balance Info Card */}
             {loan && (
-              <View className="p-4 rounded-2xl bg-white border border-border mb-4 shadow-xs">
-                <View className="flex-row items-center justify-between">
-                  <Text className="text-base font-black text-forest-900">
+              <View
+                className="rounded-2xl bg-white border mb-4 overflow-hidden"
+                style={{
+                  borderColor: balance.isOverdue ? "#E5A8A8" : "#95CCA7",
+                }}
+              >
+                <View className="px-4 py-3 flex-row items-center justify-between gap-2 bg-white">
+                  <Text
+                    numberOfLines={1}
+                    className="text-base font-black text-forest-900 flex-1"
+                  >
                     {borrowerName || "Borrower"}
                   </Text>
-                  <View className="px-2.5 py-0.5 rounded-full bg-emerald-100">
-                    <Text className="text-[11px] font-bold text-emerald-800">
-                      Active
+                  <View
+                    className="px-2.5 py-0.5 rounded-full shrink-0"
+                    style={{
+                      backgroundColor: balance.isOverdue
+                        ? "#FEE2E2"
+                        : "#DCFCE7",
+                    }}
+                  >
+                    <Text
+                      className="text-[11px] font-extrabold"
+                      style={{
+                        color: balance.isOverdue ? "#991B1B" : "#14532D",
+                      }}
+                    >
+                      {balance.isOverdue ? "Overdue" : "Active"}
                     </Text>
                   </View>
                 </View>
-                <View className="h-px bg-border/40 my-2.5" />
-                <View className="flex-row justify-between items-center">
-                  <Text className="text-xs text-slate-600">
-                    Remaining Balance:
+                <View
+                  className="px-4 py-3 border-t flex-row justify-between items-center"
+                  style={{
+                    backgroundColor: balance.isOverdue ? "#FFF7F7" : "#F1FAF4",
+                    borderTopColor: balance.isOverdue ? "#F3D5D5" : "#D5ECDD",
+                  }}
+                >
+                  <Text
+                    className="text-xs font-semibold"
+                    style={{
+                      color: balance.isOverdue ? "#6E4B4B" : "#4A6157",
+                    }}
+                  >
+                    Remaining Balance
                   </Text>
-                  <Text className="text-base font-black text-forest-900">
+                  <Text
+                    style={{ fontVariant: ["tabular-nums"] }}
+                    className={`text-base font-black ${
+                      balance.isOverdue ? "text-danger" : "text-forest-900"
+                    }`}
+                  >
                     {formatPHP(balance.remainingBalanceMinor)}
                   </Text>
                 </View>
@@ -365,7 +408,7 @@ export function PaymentFormModal({
               <View className="flex-row items-center gap-1.5 mb-3 ml-1">
                 {balance.remainingBalanceMinor - payAmountMinor === 0 ? (
                   <Text className="text-xs font-bold text-emerald-700">
-                    New Balance: ₱0.00 • Fully Paid! 🎉
+                    New Balance: ₱0.00 · Fully Paid
                   </Text>
                 ) : (
                   <Text className="text-xs font-semibold text-slate-600">
@@ -519,7 +562,7 @@ export function PaymentFormModal({
           <View className="p-5 pt-3 bg-paper border-t border-border/40">
             <Pressable
               disabled={isSubmitting}
-              className={`py-3.5 rounded-2xl items-center justify-center shadow-xs ${
+              className={`min-h-[52px] py-3.5 rounded-2xl items-center justify-center shadow-xs ${
                 payAmountMinor <= 0 || isOverpaid
                   ? "bg-slate-300 active:bg-slate-300"
                   : "bg-forest-900 active:bg-forest-900/90"

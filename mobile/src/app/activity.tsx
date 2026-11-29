@@ -16,7 +16,11 @@ import { loanHelper } from "@/db-helpers/loans";
 import { paymentHelper } from "@/db-helpers/payments";
 import { Borrower, Loan, Payment } from "@/types/database";
 import { formatPHP } from "@/services/interest/calculateInterest";
-import { parseLocalDate } from "@/services/date/dateUtils";
+import {
+  formatReadableDate,
+  formatInterestBadge,
+} from "@/utils/formatters";
+import { Colors } from "@/constants/theme";
 import { Frog } from "@/components/frog";
 import { LoanDetailModal, PaymentFormModal } from "@/components/forms";
 import { enforceImmersiveSystemBars } from "@/utils/system-bars";
@@ -25,54 +29,6 @@ import DashboardBg from "@/assets/images/DASHBOARD_BG.svg";
 import PautangBaiLogo from "@/assets/images/PAUTANGBAI_LOGO.svg";
 
 type ActivityFilter = "all" | "payment" | "loan";
-
-const SHORT_MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
-
-function formatReadableDate(dateStr?: string | null): string {
-  if (!dateStr) return "Open Ended";
-  const d = parseLocalDate(dateStr);
-  if (isNaN(d.getTime())) return dateStr;
-  return `${SHORT_MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
-}
-
-function getInitials(name?: string): string {
-  if (!name) return "?";
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
-
-function formatInterestBadge(loan: Loan): string {
-  const rate = loan.interest_rate || "0";
-  switch (loan.interest_type) {
-    case "percentage_monthly":
-      return `${rate}% / mo`;
-    case "percentage_weekly":
-      return `${rate}% / wk`;
-    case "percentage_daily":
-      return `${rate}% / day`;
-    case "percentage_flat":
-      return `${rate}% flat`;
-    case "fixed_amount":
-      return `+${formatPHP(loan.fixed_charge_minor)} fee`;
-    case "none":
-    default:
-      return "0% interest";
-  }
-}
 
 interface ActivityItem {
   id: string;
@@ -356,19 +312,27 @@ export default function ActivityScreen() {
                       key={chip.key}
                       onPress={() => setFilterType(chip.key)}
                       style={{
-                        paddingVertical: 8,
+                        minHeight: 40,
+                        paddingVertical: 9,
                         paddingHorizontal: 16,
-                        borderRadius: 999,
+                        borderRadius: 12,
                         borderWidth: 1,
-                        backgroundColor: isSelected ? "#173D35" : "rgba(255, 255, 255, 0.9)",
-                        borderColor: isSelected ? "#173D35" : "#D4E8DC",
+                        justifyContent: "center",
+                        backgroundColor: isSelected
+                          ? Colors.light.primaryDark
+                          : Colors.light.card,
+                        borderColor: isSelected
+                          ? Colors.light.primaryDark
+                          : "#95CCA7",
                       }}
                     >
                       <Text
                         style={{
                           fontSize: 12,
-                          fontWeight: "700",
-                          color: isSelected ? "#FFFFFF" : "#173D35",
+                          fontWeight: "800",
+                          color: isSelected
+                            ? Colors.light.card
+                            : Colors.light.primaryDark,
                         }}
                       >
                         {chip.label}
@@ -416,7 +380,8 @@ export default function ActivityScreen() {
             return (
               <Pressable
                 onPress={() => setSelectedActivity(item)}
-                className="flex-row items-center p-4 rounded-2xl bg-white border border-border gap-3.5 shadow-xs active:bg-slate-50"
+                style={[activityStyles.cardShadow, { borderColor: "#95CCA7" }]}
+                className="flex-row items-center p-4 rounded-2xl bg-white border gap-3.5 active:opacity-95"
               >
                 <View
                   className={`w-11 h-11 rounded-full items-center justify-center border shrink-0 ${
@@ -498,39 +463,9 @@ export default function ActivityScreen() {
 
               {selectedActivity && (
                 <View className="gap-4">
-                  {/* Docked Top-Right Corner Type Badge */}
-                  {selectedActivity.type === "payment" ? (
-                    <View className="absolute -top-3 right-0 px-3.5 py-1.5 rounded-bl-2xl bg-emerald-100 border-b border-l border-emerald-300 flex-row items-center gap-1.5">
-                      <Ionicons
-                        name="checkmark-circle"
-                        size={13}
-                        color="#15803D"
-                      />
-                      <Text className="text-[11px] font-black text-emerald-900 uppercase tracking-wide">
-                        Payment Record
-                      </Text>
-                    </View>
-                  ) : (
-                    <View className="absolute -top-3 right-0 px-3.5 py-1.5 rounded-bl-2xl bg-amber-100 border-b border-l border-amber-300 flex-row items-center gap-1.5">
-                      <Ionicons
-                        name="arrow-up-circle"
-                        size={13}
-                        color="#B45309"
-                      />
-                      <Text className="text-[11px] font-black text-amber-900 uppercase tracking-wide">
-                        Loan Released
-                      </Text>
-                    </View>
-                  )}
-
-                  {/* Zone 1: Borrower Identity */}
-                  <View className="flex-row items-center gap-3.5 pr-28">
-                    <View className="w-12 h-12 rounded-full bg-mint/40 border border-border items-center justify-center shrink-0">
-                      <Text className="text-base font-black text-forest-900">
-                        {getInitials(selectedActivity.borrowerName)}
-                      </Text>
-                    </View>
-                    <View className="flex-1 overflow-hidden">
+                  {/* Zone 1: Borrower Identity + Inline Status Pill */}
+                  <View className="flex-row items-start justify-between gap-3">
+                    <View className="flex-1 min-w-0">
                       <Text
                         numberOfLines={1}
                         className="text-lg font-extrabold text-ink"
@@ -540,17 +475,62 @@ export default function ActivityScreen() {
                       <Text className="text-xs text-slate font-medium mt-0.5">
                         {formatReadableDate(selectedActivity.date)}
                         {selectedActivity.rawPayment?.payment_method
-                          ? `  •  via ${selectedActivity.rawPayment.payment_method}`
+                          ? ` · via ${selectedActivity.rawPayment.payment_method}`
                           : ""}
                       </Text>
                     </View>
+
+                    {selectedActivity.type === "payment" ? (
+                      <View
+                        className="px-2.5 py-1 rounded-full flex-row items-center gap-1.5 shrink-0"
+                        style={{ backgroundColor: "#DCFCE7" }}
+                      >
+                        <Ionicons
+                          name="checkmark-circle"
+                          size={13}
+                          color={Colors.light.success}
+                        />
+                        <Text
+                          className="text-[11px] font-extrabold"
+                          style={{ color: "#14532D" }}
+                        >
+                          Payment
+                        </Text>
+                      </View>
+                    ) : (
+                      <View
+                        className="px-2.5 py-1 rounded-full flex-row items-center gap-1.5 shrink-0"
+                        style={{ backgroundColor: "#FEF3C7" }}
+                      >
+                        <Ionicons
+                          name="arrow-up-circle"
+                          size={13}
+                          color={Colors.light.warning}
+                        />
+                        <Text
+                          className="text-[11px] font-extrabold"
+                          style={{ color: "#78350F" }}
+                        >
+                          Loan Released
+                        </Text>
+                      </View>
+                    )}
                   </View>
 
-                  {/* Zone 2: Financial Receipt Box */}
-                  <View className="rounded-2xl p-4 bg-slate-50 border border-slate-100 gap-3">
-                    <View className="flex-row items-start justify-between">
-                      <View>
-                        <Text className="text-[11px] font-bold text-slate uppercase tracking-wider">
+                  {/* Zone 2: Financial Receipt Band */}
+                  <View
+                    className="rounded-2xl p-4 border gap-3"
+                    style={{
+                      backgroundColor: "#F1FAF4",
+                      borderColor: "#D5ECDD",
+                    }}
+                  >
+                    <View className="flex-row items-start justify-between gap-2">
+                      <View className="flex-1 min-w-0">
+                        <Text
+                          className="text-[11px] font-bold uppercase tracking-wider"
+                          style={{ color: "#4A6157" }}
+                        >
                           {selectedActivity.type === "payment"
                             ? "Amount Received"
                             : "Principal Released"}
@@ -570,7 +550,7 @@ export default function ActivityScreen() {
 
                       {/* Sync or Interest Badge */}
                       {selectedActivity.type === "payment" ? (
-                        <View className="px-2.5 py-1 rounded-full bg-white border border-slate-200 flex-row items-center gap-1">
+                        <View className="px-2.5 py-1 rounded-full bg-white border border-border flex-row items-center gap-1 shrink-0">
                           <Ionicons
                             name={
                               selectedActivity.rawPayment?.sync_status ===
@@ -579,7 +559,7 @@ export default function ActivityScreen() {
                                 : "phone-portrait-outline"
                             }
                             size={12}
-                            color="#173D35"
+                            color={Colors.light.primaryDark}
                           />
                           <Text className="text-[10px] font-extrabold text-forest-900">
                             {selectedActivity.rawPayment?.sync_status ===
@@ -589,7 +569,7 @@ export default function ActivityScreen() {
                           </Text>
                         </View>
                       ) : selectedActivity.rawLoan ? (
-                        <View className="px-2.5 py-1 rounded-full bg-white border border-slate-200">
+                        <View className="px-2.5 py-1 rounded-full bg-white border border-border shrink-0">
                           <Text className="text-[10px] font-extrabold text-forest-900">
                             {formatInterestBadge(selectedActivity.rawLoan)}
                           </Text>
@@ -601,9 +581,15 @@ export default function ActivityScreen() {
                     {selectedActivity.type === "payment" ? (
                       renderAllocationDetails(selectedActivity.rawPayment)
                     ) : selectedActivity.rawLoan ? (
-                      <View className="pt-3 border-t border-slate-200/80 flex-row">
+                      <View
+                        className="pt-3 border-t flex-row"
+                        style={{ borderTopColor: "#D5ECDD" }}
+                      >
                         <View className="flex-1">
-                          <Text className="text-[10px] font-bold text-slate uppercase tracking-wider">
+                          <Text
+                            className="text-[10px] font-bold uppercase tracking-wider"
+                            style={{ color: "#4A6157" }}
+                          >
                             Interest / Fee
                           </Text>
                           <Text
@@ -615,9 +601,15 @@ export default function ActivityScreen() {
                             )}
                           </Text>
                         </View>
-                        <View className="w-px bg-slate-200 mx-3" />
+                        <View
+                          className="w-px mx-3"
+                          style={{ backgroundColor: "#D5ECDD" }}
+                        />
                         <View className="flex-1 items-end">
-                          <Text className="text-[10px] font-bold text-slate uppercase tracking-wider">
+                          <Text
+                            className="text-[10px] font-bold uppercase tracking-wider"
+                            style={{ color: "#4A6157" }}
+                          >
                             Due Date
                           </Text>
                           <Text className="text-sm font-extrabold text-ink mt-0.5">
@@ -637,7 +629,7 @@ export default function ActivityScreen() {
                       <Ionicons
                         name="document-text-outline"
                         size={15}
-                        color="#173D35"
+                        color={Colors.light.primaryDark}
                         style={{ marginTop: 1 }}
                       />
                       <Text className="flex-1 text-xs text-forest-900 font-medium leading-4">
@@ -647,13 +639,14 @@ export default function ActivityScreen() {
                     </View>
                   )}
 
-                  {/* Footer Actions */}
+                  {/* Footer Actions (48px targets) */}
                   <View className="flex-row items-center gap-2.5 pt-1">
                     <Pressable
                       onPress={() => setSelectedActivity(null)}
-                      className="flex-1 py-3.5 rounded-2xl border border-border bg-white items-center justify-center active:bg-slate-50"
+                      style={{ borderColor: "#95CCA7" }}
+                      className="flex-1 min-h-[48px] py-3 rounded-xl border bg-white items-center justify-center active:bg-slate-50"
                     >
-                      <Text className="text-xs font-extrabold text-forest-900">
+                      <Text className="text-sm font-extrabold text-forest-900">
                         Close
                       </Text>
                     </Pressable>
@@ -668,15 +661,15 @@ export default function ActivityScreen() {
                           setSelectedBorrowerForDetail(borrower);
                           setIsDetailModalVisible(true);
                         }}
-                        className="flex-1 py-3.5 rounded-2xl bg-forest-900 flex-row items-center justify-center gap-1.5 active:opacity-90"
+                        className="flex-1 min-h-[48px] py-3 rounded-xl bg-forest-900 flex-row items-center justify-center gap-1.5 active:opacity-85"
                       >
-                        <Text className="text-xs font-extrabold text-white">
+                        <Text className="text-sm font-extrabold text-white">
                           View Full Loan
                         </Text>
                         <Ionicons
                           name="arrow-forward"
-                          size={14}
-                          color="#FFFFFF"
+                          size={16}
+                          color={Colors.light.card}
                         />
                       </Pressable>
                     )}
@@ -720,3 +713,13 @@ export default function ActivityScreen() {
     </View>
   );
 }
+
+const activityStyles = StyleSheet.create({
+  cardShadow: {
+    shadowColor: Colors.light.primaryDark,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+});

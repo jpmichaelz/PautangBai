@@ -14,20 +14,17 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useSQLiteContext } from "expo-sqlite";
 import { Ionicons } from "@expo/vector-icons";
 import { Borrower, Loan, LoanInterestType } from "@/types/database";
-import { loanHelper } from "@/db-helpers/loans";
 import {
   formatPHP,
   calculateTotalChargeMinor,
 } from "@/services/interest/calculateInterest";
-import { generateUUID } from "@/services/uuid";
-
+import { getLocalDateString, addDays } from "@/services/date/dateUtils";
 import {
-  getLocalDateString,
-  addDays,
-  addWeeks,
-  addMonthsSafe,
-  isValidDateString,
-} from "@/services/date/dateUtils";
+  resolveUtangDueDate,
+  saveUtang,
+  type LoanDateMode,
+  type DueDateDaysOption,
+} from "@/handlers/UtangHandler";
 import { Frog, FrogMood } from "@/components/frog";
 import { FeedbackModal } from "@/components/feedback-modal";
 import { enforceImmersiveSystemBars } from "@/utils/system-bars";
@@ -63,13 +60,9 @@ export function LoanFormModal({
   const [fixedFeeInput, setFixedFeeInput] = useState("");
   const [percentageRateInput, setPercentageRateInput] = useState("");
   const [termUnits, setTermUnits] = useState("1");
-  const [loanDateMode, setLoanDateMode] = useState<
-    "today" | "yesterday" | "custom"
-  >("today");
+  const [loanDateMode, setLoanDateMode] = useState<LoanDateMode>("today");
   const [customLoanDate, setCustomLoanDate] = useState("");
-  const [dueDateDays, setDueDateDays] = useState<
-    "none" | "15" | "30" | "60" | "custom"
-  >("30");
+  const [dueDateDays, setDueDateDays] = useState<DueDateDaysOption>("30");
   const [customDueDate, setCustomDueDate] = useState("");
   const [loanNotes, setLoanNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -221,22 +214,13 @@ export function LoanFormModal({
         ? addDays(getLocalDateString(), -1)
         : customLoanDate.trim() || getLocalDateString();
 
-  let previewDueDate: string | null = null;
-  if (interestType === "percentage_daily") {
-    const days = Math.max(1, parseInt(termUnits, 10) || 1);
-    previewDueDate = addDays(effectiveLoanDate, days);
-  } else if (interestType === "percentage_weekly") {
-    const weeks = Math.max(1, parseInt(termUnits, 10) || 1);
-    previewDueDate = addWeeks(effectiveLoanDate, weeks);
-  } else if (interestType === "percentage_monthly") {
-    const months = Math.max(1, parseInt(termUnits, 10) || 1);
-    previewDueDate = addMonthsSafe(effectiveLoanDate, months);
-  } else if (dueDateDays === "custom") {
-    previewDueDate = customDueDate.trim() || null;
-  } else if (dueDateDays !== "none") {
-    const days = parseInt(dueDateDays, 10) || 30;
-    previewDueDate = addDays(effectiveLoanDate, days);
-  }
+  const previewDueDate = resolveUtangDueDate({
+    loanDateStr: effectiveLoanDate,
+    interestType,
+    termUnits,
+    dueDateDays,
+    customDueDate,
+  });
 
   const selectedBorrower = borrowers.find((b) => b.id === selectedBorrowerId);
   const filteredBorrowers = borrowers.filter((b) => {
@@ -255,130 +239,42 @@ export function LoanFormModal({
   const handleSave = async () => {
     if (isSubmitting) return;
 
-    if (!selectedBorrowerId) {
-      setShowValidation(true);
-      setFeedback({
-        visible: true,
-        type: "error",
-        mood: "thinking",
-        title: "Kinsa ang Mangungutang?",
-        message:
-          "Palihug pagpili o pagdugang og mangungutang una ilista kining pautang.",
-        buttonText: "Pili og Mangungutang",
-        action: () => setIsBorrowerPickerOpen(true),
-      });
-      return;
-    }
-    if (principalMinor <= 0) {
-      setShowValidation(true);
-      setFeedback({
-        visible: true,
-        type: "error",
-        mood: "thinking",
-        title: "Pila ang Pautang?",
-        message:
-          "Palihug ibutang ang insaktong kantidad sa pautang (pananglitan: ₱1,000 o ₱5,000).",
-        buttonText: "Tarunga ang Kantidad",
-      });
-      return;
-    }
-
     Keyboard.dismiss();
     setIsSubmitting(true);
     try {
-      const todayStr = getLocalDateString();
-      let loanDateStr = todayStr;
-      if (loanDateMode === "yesterday") {
-        loanDateStr = addDays(todayStr, -1);
-      } else if (loanDateMode === "custom") {
-        const trimmed = customLoanDate.trim();
-        if (!isValidDateString(trimmed)) {
-          setFeedback({
-            visible: true,
-            type: "error",
-            mood: "thinking",
-            title: "Sayop ang Petsa sa Utang",
-            message:
-              "Palihug gamita ang YYYY-MM-DD nga format (pananglitan: 2026-10-15).",
-            buttonText: "Tarunga ang Petsa",
-          });
-          setIsSubmitting(false);
-          return;
-        }
-        loanDateStr = trimmed;
-      }
-
-      let dueDateStr: string | null = null;
-      if (interestType === "percentage_daily") {
-        const days = Math.max(1, parseInt(termUnits, 10) || 1);
-        dueDateStr = addDays(loanDateStr, days);
-      } else if (interestType === "percentage_weekly") {
-        const weeks = Math.max(1, parseInt(termUnits, 10) || 1);
-        dueDateStr = addWeeks(loanDateStr, weeks);
-      } else if (interestType === "percentage_monthly") {
-        const months = Math.max(1, parseInt(termUnits, 10) || 1);
-        dueDateStr = addMonthsSafe(loanDateStr, months);
-      } else if (dueDateDays === "custom") {
-        const trimmedDue = customDueDate.trim();
-        if (!isValidDateString(trimmedDue)) {
-          setFeedback({
-            visible: true,
-            type: "error",
-            mood: "thinking",
-            title: "Sayop ang Tingbayad (Due Date)",
-            message:
-              "Palihug gamita ang YYYY-MM-DD nga format (pananglitan: 2026-11-30).",
-            buttonText: "Tarunga ang Petsa",
-          });
-          setIsSubmitting(false);
-          return;
-        }
-        if (trimmedDue < loanDateStr) {
-          setFeedback({
-            visible: true,
-            type: "error",
-            mood: "thinking",
-            title: "Sayop ang Tingbayad (Due Date)",
-            message: `Ang tingbayad (${trimmedDue}) dili pwede mas sayo kaysa petsa sa utang (${loanDateStr}).`,
-            buttonText: "Tarunga ang Petsa",
-          });
-          setIsSubmitting(false);
-          return;
-        }
-        dueDateStr = trimmedDue;
-      } else if (dueDateDays !== "none") {
-        const days = parseInt(dueDateDays, 10) || 30;
-        dueDateStr = addDays(loanDateStr, days);
-      }
-
-      const id = generateUUID();
-
-      const savedLoan = await loanHelper.create(db, {
-        id,
-        borrower_id: selectedBorrowerId,
-        principal_minor: principalMinor,
-        currency: "PHP",
-        interest_type: interestType,
-        fixed_charge_minor: calculatedFeeMinor,
-        interest_rate: interestType.startsWith("percentage")
-          ? percentageRateInput.trim() || null
-          : null,
-        interest_period:
-          interestType === "percentage_daily"
-            ? "daily"
-            : interestType === "percentage_weekly"
-              ? "weekly"
-              : interestType === "percentage_monthly"
-                ? "monthly"
-                : null,
-        interest_start_date: loanDateStr,
-        loan_date: loanDateStr,
-        due_date: dueDateStr,
-        notes: loanNotes.trim() || null,
-        status: "active",
-        server_version: null,
+      const result = await saveUtang(db, {
+        selectedBorrowerId,
+        principalMinor,
+        interestType,
+        calculatedFeeMinor,
+        percentageRateInput,
+        termUnits,
+        loanDateMode,
+        customLoanDate,
+        dueDateDays,
+        customDueDate,
+        loanNotes,
       });
 
+      if (!result.ok) {
+        if (result.feedback.showValidation) {
+          setShowValidation(true);
+        }
+        setFeedback({
+          visible: true,
+          type: result.feedback.type,
+          mood: result.feedback.mood,
+          title: result.feedback.title,
+          message: result.feedback.message,
+          buttonText: result.feedback.buttonText,
+          action: result.feedback.openBorrowerPicker
+            ? () => setIsBorrowerPickerOpen(true)
+            : undefined,
+        });
+        return;
+      }
+
+      const savedLoan = result.loan;
       const borrowerObj = borrowers.find((b) => b.id === selectedBorrowerId);
       setFeedback({
         visible: true,
@@ -411,7 +307,8 @@ export function LoanFormModal({
     >
       <SafeAreaView className="flex-1 bg-paper" edges={["top", "bottom"]}>
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior="padding"
+          keyboardVerticalOffset={Platform.OS === "ios" ? 12 : 0}
           className="flex-1 relative"
         >
           {/* Top Header Bar */}
@@ -438,7 +335,17 @@ export function LoanFormModal({
             className="flex-1 px-5"
             contentContainerStyle={{ paddingTop: 8, paddingBottom: 40 }}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
           >
+            {/* Mascot Header */}
+            <View className="items-center mb-4">
+              <Frog mood="newLoan" size={84} />
+              <Text className="text-xs font-medium text-slate-700 mt-1 text-center">
+                Record principal, interest rule, and due date.
+              </Text>
+            </View>
+
             {/* 1. Borrower Selector Card */}
             <Text className="text-xs font-bold text-ink uppercase tracking-wider mb-2">
               Mangungutang / Borrower *
@@ -945,61 +852,92 @@ export function LoanFormModal({
             />
 
             {/* 7. Calculation Summary Preview */}
-            <View className="p-4 rounded-2xl bg-white border border-forest/20 shadow-xs gap-2 mb-6">
-              <View className="flex-row items-center justify-between pb-2 border-b border-border/60">
-                <Text className="text-xs font-black text-forest-900 uppercase tracking-wider">
-                  Loan Summary
-                </Text>
-                <View className="flex-row items-center gap-1">
-                  <Ionicons name="calendar-outline" size={13} color="#66716D" />
-                  <Text className="text-xs font-semibold text-slate-600">
-                    {effectiveLoanDate}
+            <View
+              className="rounded-2xl bg-white border overflow-hidden mb-6"
+              style={{ borderColor: "#95CCA7" }}
+            >
+              <View className="p-4 gap-2 bg-white">
+                <View className="flex-row items-center justify-between pb-2 border-b border-border/60">
+                  <Text className="text-xs font-black text-forest-900 uppercase tracking-wider">
+                    Loan Summary
                   </Text>
-                </View>
-              </View>
-
-              <View className="flex-row justify-between items-center">
-                <Text className="text-xs text-slate-600">Principal (Gipautang):</Text>
-                <Text className="text-sm font-bold text-ink">
-                  {formatPHP(principalMinor)}
-                </Text>
-              </View>
-
-              <View className="flex-row justify-between items-center">
-                <View>
-                  <Text className="text-xs text-slate-600">Interest / Tubo:</Text>
-                  {termExplanation ? (
-                    <Text className="text-[10px] text-amber-700 font-medium">
-                      {termExplanation}
+                  <View className="flex-row items-center gap-1">
+                    <Ionicons
+                      name="calendar-outline"
+                      size={13}
+                      color="#66716D"
+                    />
+                    <Text className="text-xs font-semibold text-slate-600">
+                      {effectiveLoanDate}
                     </Text>
-                  ) : null}
+                  </View>
                 </View>
-                <Text className="text-sm font-bold text-amber-700">
-                  +{formatPHP(calculatedFeeMinor)}
-                </Text>
-              </View>
 
-              {previewDueDate ? (
                 <View className="flex-row justify-between items-center">
-                  <Text className="text-xs text-slate-600">Due Date (Tingbayad):</Text>
-                  <Text className="text-xs font-bold text-forest-900">
-                    {previewDueDate}
+                  <Text className="text-xs text-slate-600">
+                    Principal (Gipautang):
+                  </Text>
+                  <Text
+                    style={{ fontVariant: ["tabular-nums"] }}
+                    className="text-sm font-bold text-ink"
+                  >
+                    {formatPHP(principalMinor)}
                   </Text>
                 </View>
-              ) : null}
 
-              <View className="h-px bg-forest-900/10 my-1" />
+                <View className="flex-row justify-between items-center">
+                  <View>
+                    <Text className="text-xs text-slate-600">
+                      Interest / Tubo:
+                    </Text>
+                    {termExplanation ? (
+                      <Text className="text-[10px] text-amber-700 font-medium">
+                        {termExplanation}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Text
+                    style={{ fontVariant: ["tabular-nums"] }}
+                    className="text-sm font-bold text-amber-700"
+                  >
+                    +{formatPHP(calculatedFeeMinor)}
+                  </Text>
+                </View>
 
-              <View className="flex-row justify-between items-baseline">
+                {previewDueDate ? (
+                  <View className="flex-row justify-between items-center">
+                    <Text className="text-xs text-slate-600">
+                      Due Date (Tingbayad):
+                    </Text>
+                    <Text className="text-xs font-bold text-forest-900">
+                      {previewDueDate}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+
+              <View
+                className="px-4 py-3.5 border-t flex-row justify-between items-baseline"
+                style={{
+                  backgroundColor: "#F1FAF4",
+                  borderTopColor: "#D5ECDD",
+                }}
+              >
                 <View>
                   <Text className="text-sm font-black text-forest-900">
-                    Total to Collect:
+                    Total to Collect
                   </Text>
-                  <Text className="text-[10px] text-slate-500">
+                  <Text
+                    className="text-[10px] font-medium"
+                    style={{ color: "#4A6157" }}
+                  >
                     Total bayranan
                   </Text>
                 </View>
-                <Text className="text-xl font-black text-forest-900">
+                <Text
+                  style={{ fontVariant: ["tabular-nums"] }}
+                  className="text-xl font-black text-forest-900"
+                >
                   {formatPHP(totalLoanDueMinor)}
                 </Text>
               </View>
@@ -1008,7 +946,7 @@ export function LoanFormModal({
             {/* Submit Button */}
             <Pressable
               disabled={isSubmitting}
-              className={`py-4 rounded-2xl items-center justify-center mb-8 shadow-xs ${
+              className={`min-h-[52px] py-4 rounded-2xl items-center justify-center mb-8 shadow-xs ${
                 !selectedBorrowerId || principalMinor <= 0
                   ? "bg-slate-300 active:bg-slate-300"
                   : "bg-forest-900 active:bg-forest-900/90"
@@ -1045,7 +983,12 @@ export function LoanFormModal({
             onRequestClose={() => setIsBorrowerPickerOpen(false)}
           >
             <SafeAreaView className="flex-1 bg-paper" edges={["top", "bottom"]}>
-              <View className="px-5 pt-4 pb-3 flex-row items-center justify-between border-b border-border/40">
+              <KeyboardAvoidingView
+                behavior="padding"
+                keyboardVerticalOffset={Platform.OS === "ios" ? 12 : 0}
+                className="flex-1"
+              >
+                <View className="px-5 pt-4 pb-3 flex-row items-center justify-between border-b border-border/40">
                 <Pressable
                   onPress={() => setIsBorrowerPickerOpen(false)}
                   hitSlop={12}
@@ -1115,6 +1058,8 @@ export function LoanFormModal({
                   className="flex-1"
                   contentContainerStyle={{ paddingBottom: 30 }}
                   keyboardShouldPersistTaps="handled"
+                  keyboardDismissMode="on-drag"
+                  automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
                 >
                   {filteredBorrowers.length === 0 ? (
                     <View className="p-8 rounded-2xl bg-white border border-border items-center justify-center gap-2 mt-2">
@@ -1204,6 +1149,7 @@ export function LoanFormModal({
                   )}
                 </ScrollView>
               </View>
+              </KeyboardAvoidingView>
             </SafeAreaView>
           </Modal>
 

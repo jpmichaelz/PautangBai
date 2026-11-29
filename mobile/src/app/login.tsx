@@ -220,7 +220,7 @@ export default function LoginScreen({
                     error ? "border-danger-600/30" : "border-forest-900/10"
                   }`}
                 >
-                  <Frog mood={error ? "thinking" : "welcome"} size={104} />
+                  <Frog mood={error ? "error" : "welcome"} size={104} />
                 </View>
                 <Text className="text-xl font-black text-forest-900 tracking-tight mt-2 text-center">
                   Welcome Back, Bai!

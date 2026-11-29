@@ -317,7 +317,7 @@ function ImpeccableFloatingScoopedTabBar({
                 <Ionicons name="person-add" size={18} color="#173D35" />
               </View>
               <Text className="text-[15px] font-semibold text-forest text-center">
-                Bag-ong Mangungutang
+                Add Borrower
               </Text>
             </Pressable>
           </Animated.View>
@@ -367,7 +367,7 @@ function ImpeccableFloatingScoopedTabBar({
                   />
                 </View>
                 <Text className="text-[15px] font-semibold text-forest text-center">
-                  Bag-ong Pautang
+                  Add Utang Record
                 </Text>
               </Pressable>
             </Animated.View>
@@ -423,7 +423,7 @@ function ImpeccableFloatingScoopedTabBar({
                 <Ionicons name="settings-outline" size={18} color="#173D35" />
               </View>
               <Text className="text-[15px] font-semibold text-forest text-center">
-                Settings & Preferences
+                Settings
               </Text>
             </Pressable>
           </Animated.View>

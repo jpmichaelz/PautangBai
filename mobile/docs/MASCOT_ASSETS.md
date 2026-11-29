@@ -20,6 +20,10 @@ PautangBai uses an original, friendly frog mascot: rounded shapes, expressive ey
 - `mascot/frog-syncing.svg` — synchronization in progress.
 - `mascot/frog-payment.svg` — payment recorded.
 - `mascot/frog-empty.svg` — generic empty state / no activity.
+- `mascot/frog-error.svg` — form errors, auth failure, failed sync, error modals.
+- `mascot/frog-warning.svg` — destructive confirmations (delete borrower/loan) and overpaid warnings.
+- `mascot/frog-overdue.svg` — past-due loan alerts and overdue banners.
+- `mascot/frog-security.svg` — private on-device ledger, settings header, backup/export.
 
 ## Recommended usage
 

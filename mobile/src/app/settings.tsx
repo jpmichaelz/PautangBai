@@ -5,7 +5,6 @@ import {
   ScrollView,
   Pressable,
   Alert,
-  Share,
   ActivityIndicator,
   StyleSheet,
   TextInput,
@@ -22,9 +21,16 @@ import { paymentHelper } from "@/db-helpers/payments";
 import { useRouter, useFocusEffect } from "expo-router";
 import { useAuth } from "@/contexts/auth-context";
 import { Frog } from "@/components/frog";
+import { ConfirmModal } from "@/components/confirm-modal";
 import { syncStateHelper } from "@/services/sync/syncService";
 import { seedSampleData } from "@/services/demo/seedSampleData";
-import { formatPHP } from "@/services/interest/calculateInterest";
+import {
+  exportBackupJSON,
+  exportLoansCSV,
+  parseBackupJSON,
+  restoreBackupData,
+  clearLocalDatabase,
+} from "@/handlers/SettingsHandler";
 import DashboardBg from "@/assets/images/DASHBOARD_BG.svg";
 import PautangBaiLogo from "@/assets/images/PAUTANGBAI_LOGO.svg";
 
@@ -54,6 +60,10 @@ export default function SettingsScreen() {
   const [isRestoreModalVisible, setIsRestoreModalVisible] = useState(false);
   const [restoreJsonInput, setRestoreJsonInput] = useState("");
   const [isRestoring, setIsRestoring] = useState(false);
+
+  // Clear Local Data Confirm Modal State
+  const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
+  const [isClearing, setIsClearing] = useState(false);
 
   const loadStatsAndPreferences = useCallback(async () => {
     try {
@@ -112,33 +122,7 @@ export default function SettingsScreen() {
 
   const handleExportJSON = async () => {
     try {
-      const [borrowers, loans, payments] = await Promise.all([
-        borrowerHelper.getAll(db),
-        loanHelper.getAll(db),
-        paymentHelper.getAll(db),
-      ]);
-
-      const backupData = {
-        app: "PautangBai",
-        version: "1.0.0",
-        schema: "v1",
-        exportedAt: new Date().toISOString(),
-        summary: {
-          borrowers: borrowers.length,
-          loans: loans.length,
-          payments: payments.length,
-        },
-        borrowers,
-        loans,
-        payments,
-      };
-
-      const jsonString = JSON.stringify(backupData, null, 2);
-
-      await Share.share({
-        title: "PautangBai Full Backup",
-        message: jsonString,
-      });
+      await exportBackupJSON(db);
     } catch (err) {
       console.error("Export failed:", err);
       Alert.alert("Export Failed", "Unable to export backup data.");
@@ -147,179 +131,58 @@ export default function SettingsScreen() {
 
   const handleExportCSV = async () => {
     try {
-      const [borrowers, loans] = await Promise.all([
-        borrowerHelper.getAll(db),
-        loanHelper.getAll(db),
-      ]);
-
-      let csv =
-        "Borrower Name,Phone,Address,Principal,Interest Type,Interest Rate,Loan Date,Due Date,Status\n";
-      const borrowerMap = new Map(borrowers.map((b) => [b.id, b]));
-
-      loans.forEach((l) => {
-        const b = borrowerMap.get(l.borrower_id);
-        const name = (b?.name || "Unknown").replace(/"/g, '""');
-        const phone = (b?.phone || "").replace(/"/g, '""');
-        const address = (b?.address || "").replace(/"/g, '""');
-        const formattedPrincipal = formatPHP(l.principal_minor).replace(
-          /"/g,
-          '""',
-        );
-        const rate = l.interest_rate ? `${l.interest_rate}%` : "0%";
-
-        csv += `"${name}","${phone}","${address}","${formattedPrincipal}","${l.interest_type}","${rate}","${l.loan_date}","${l.due_date || "None"}","${l.status}"\n`;
-      });
-
-      await Share.share({
-        title: "PautangBai Lending Book (CSV)",
-        message: csv,
-      });
+      await exportLoansCSV(db);
     } catch (err) {
       console.error("CSV export failed:", err);
       Alert.alert("Export Failed", "Unable to export CSV spreadsheet.");
     }
   };
 
-  const handleRestoreBackup = async () => {
-    if (!restoreJsonInput.trim()) {
-      Alert.alert(
-        "Empty Input",
-        "Please paste your PautangBai JSON backup content.",
-      );
+  const handleRestoreBackup = () => {
+    const result = parseBackupJSON(restoreJsonInput);
+    if (!result.ok) {
+      Alert.alert(result.title, result.message);
       return;
     }
 
-    try {
-      const parsed = JSON.parse(restoreJsonInput.trim());
+    const {
+      borrowers: borrowerCount,
+      loans: loanCount,
+      payments: paymentCount,
+    } = result.counts;
 
-      if (
-        !parsed ||
-        typeof parsed !== "object" ||
-        !Array.isArray(parsed.borrowers) ||
-        !Array.isArray(parsed.loans)
-      ) {
-        Alert.alert(
-          "Invalid Format",
-          "The pasted text is not a valid PautangBai backup JSON structure.",
-        );
-        return;
-      }
-
-      const borrowerCount = parsed.borrowers.length;
-      const loanCount = parsed.loans.length;
-      const paymentCount = Array.isArray(parsed.payments)
-        ? parsed.payments.length
-        : 0;
-
-      Alert.alert(
-        "Confirm Data Restore",
-        `Backup file contains:\n• ${borrowerCount} Borrowers\n• ${loanCount} Loans\n• ${paymentCount} Payments\n\nRestoring will replace existing local records with this backup. Continue?`,
-        [
-          { text: "Cancel", style: "cancel" },
-          {
-            text: "Restore All",
-            style: "destructive",
-            onPress: async () => {
-              setIsRestoring(true);
-              try {
-                // Clear existing
-                await db.execAsync(`
-                  DELETE FROM payments;
-                  DELETE FROM loans;
-                  DELETE FROM borrowers;
-                  DELETE FROM sync_queue;
-                `);
-
-                // Restore borrowers
-                for (const b of parsed.borrowers) {
-                  await db.runAsync(
-                    `INSERT INTO borrowers (id, name, phone, email, address, notes, status, created_at, updated_at, deleted_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                    b.id,
-                    b.name,
-                    b.phone ?? null,
-                    b.email ?? null,
-                    b.address ?? null,
-                    b.notes ?? null,
-                    b.status ?? "active",
-                    b.created_at || new Date().toISOString(),
-                    b.updated_at || new Date().toISOString(),
-                    b.deleted_at ?? null,
-                  );
-                }
-
-                // Restore loans
-                for (const l of parsed.loans) {
-                  await db.runAsync(
-                    `INSERT INTO loans (id, borrower_id, principal_minor, currency, interest_type, fixed_charge_minor, interest_rate, interest_period, interest_start_date, loan_date, due_date, notes, status, created_at, updated_at, deleted_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                    l.id,
-                    l.borrower_id,
-                    l.principal_minor,
-                    l.currency ?? "PHP",
-                    l.interest_type ?? "none",
-                    l.fixed_charge_minor ?? 0,
-                    l.interest_rate ?? null,
-                    l.interest_period ?? null,
-                    l.interest_start_date ?? null,
-                    l.loan_date,
-                    l.due_date ?? null,
-                    l.notes ?? null,
-                    l.status ?? "active",
-                    l.created_at || new Date().toISOString(),
-                    l.updated_at || new Date().toISOString(),
-                    l.deleted_at ?? null,
-                  );
-                }
-
-                // Restore payments
-                if (Array.isArray(parsed.payments)) {
-                  for (const p of parsed.payments) {
-                    await db.runAsync(
-                      `INSERT INTO payments (id, loan_id, amount_minor, payment_date, payment_method, reference, notes, allocation_json, sync_status, created_at, updated_at, deleted_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                      p.id,
-                      p.loan_id,
-                      p.amount_minor,
-                      p.payment_date,
-                      p.payment_method ?? null,
-                      p.reference ?? null,
-                      p.notes ?? null,
-                      p.allocation_json ?? null,
-                      p.sync_status ?? "pending",
-                      p.created_at || new Date().toISOString(),
-                      p.updated_at || new Date().toISOString(),
-                      p.deleted_at ?? null,
-                    );
-                  }
-                }
-
-                await loadStatsAndPreferences();
-                setIsRestoreModalVisible(false);
-                setRestoreJsonInput("");
-                Alert.alert(
-                  "Restore Successful",
-                  `Restored ${borrowerCount} borrowers and ${loanCount} loans.`,
-                );
-              } catch (restoreErr: any) {
-                console.error("Restore failed:", restoreErr);
-                Alert.alert(
-                  "Restore Failed",
-                  restoreErr?.message || "Error importing database records.",
-                );
-              } finally {
-                setIsRestoring(false);
-              }
-            },
+    Alert.alert(
+      "Confirm Data Restore",
+      `Backup file contains:\n• ${borrowerCount} Borrowers\n• ${loanCount} Loans\n• ${paymentCount} Payments\n\nRestoring will replace existing local records with this backup. Continue?`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Restore All",
+          style: "destructive",
+          onPress: async () => {
+            setIsRestoring(true);
+            try {
+              await restoreBackupData(db, result.data);
+              await loadStatsAndPreferences();
+              setIsRestoreModalVisible(false);
+              setRestoreJsonInput("");
+              Alert.alert(
+                "Restore Successful",
+                `Restored ${borrowerCount} borrowers and ${loanCount} loans.`,
+              );
+            } catch (restoreErr: any) {
+              console.error("Restore failed:", restoreErr);
+              Alert.alert(
+                "Restore Failed",
+                restoreErr?.message || "Error importing database records.",
+              );
+            } finally {
+              setIsRestoring(false);
+            }
           },
-        ],
-      );
-    } catch (jsonErr) {
-      Alert.alert(
-        "Invalid JSON",
-        "Could not parse the pasted text as JSON. Check for truncation.",
-      );
-    }
+        },
+      ],
+    );
   };
 
   const handleShowRecoveryGuide = () => {
@@ -356,38 +219,24 @@ export default function SettingsScreen() {
   };
 
   const handleClearLocalData = () => {
-    Alert.alert(
-      "Erase Local Database?",
-      "This will permanently delete all borrowers, loans, and payments stored on this device. This action cannot be undone.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Yes, Erase Everything",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await db.execAsync(`
-                DELETE FROM payments;
-                DELETE FROM loans;
-                DELETE FROM borrowers;
-                DELETE FROM sync_queue;
-                DELETE FROM sync_state WHERE key NOT LIKE 'pref_%';
-              `);
-              await loadStatsAndPreferences();
-              Alert.alert(
-                "Database Reset",
-                "All borrower and loan records have been erased.",
-              );
-            } catch (err: any) {
-              Alert.alert(
-                "Error",
-                err?.message || "Failed to clear local database.",
-              );
-            }
-          },
-        },
-      ],
-    );
+    setIsClearConfirmOpen(true);
+  };
+
+  const confirmClearLocalData = async () => {
+    setIsClearing(true);
+    try {
+      await clearLocalDatabase(db);
+      await loadStatsAndPreferences();
+      setIsClearConfirmOpen(false);
+      Alert.alert(
+        "Database Reset",
+        "All borrower and loan records have been erased.",
+      );
+    } catch (err: any) {
+      Alert.alert("Error", err?.message || "Failed to clear local database.");
+    } finally {
+      setIsClearing(false);
+    }
   };
 
   return (
@@ -430,139 +279,205 @@ export default function SettingsScreen() {
           </View>
         </View>
 
-        <ScrollView
-          contentContainerStyle={{
-            paddingHorizontal: 16,
-            paddingTop: 8,
-            paddingBottom: 110,
-          }}
-          showsVerticalScrollIndicator={false}
+        <KeyboardAvoidingView
+          behavior="padding"
+          keyboardVerticalOffset={Platform.OS === "ios" ? 12 : 0}
+          className="flex-1"
         >
-          {/* Main Hero Card */}
-          <View className="rounded-3xl p-5 bg-forest-900 shadow-md mb-4">
-            <View className="flex-row items-center justify-between mb-2">
-              <View className="flex-row items-center px-2.5 py-0.5 rounded-full bg-white/10 self-start">
-                <Text className="text-mint text-[10px] font-black tracking-widest uppercase">
-                  APP PREFERENCES & DATA VAULT
-                </Text>
-              </View>
-
-              {saveIndicator && (
-                <View className="flex-row items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20">
-                  <Ionicons name="checkmark-circle" size={12} color="#A8DCC5" />
-                  <Text className="text-mint text-[10px] font-bold">Saved</Text>
+          <ScrollView
+            contentContainerStyle={{
+              paddingHorizontal: 16,
+              paddingTop: 8,
+              paddingBottom: 110,
+            }}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Main Hero Card */}
+            <View className="rounded-3xl p-5 bg-forest-900 shadow-md mb-4">
+              <View className="flex-row items-center justify-between mb-2">
+                <View className="flex-row items-center px-2.5 py-0.5 rounded-full bg-white/10 self-start">
+                  <Text className="text-mint text-[10px] font-black tracking-widest uppercase">
+                    APP PREFERENCES & DATA VAULT
+                  </Text>
                 </View>
-              )}
+
+                {saveIndicator && (
+                  <View className="flex-row items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20">
+                    <Ionicons
+                      name="checkmark-circle"
+                      size={12}
+                      color="#A8DCC5"
+                    />
+                    <Text className="text-mint text-[10px] font-bold">
+                      Saved
+                    </Text>
+                  </View>
+                )}
+              </View>
+
+              <View className="flex-row items-center justify-between mb-3">
+                <View className="flex-1 pr-2">
+                  <Text className="text-white text-2xl font-black tracking-tight">
+                    Settings
+                  </Text>
+                  <Text className="text-slate-300 text-xs font-medium mt-0.5">
+                    Private on-device ledger · Zero server needed
+                  </Text>
+                </View>
+                <Frog mood="security" size={64} />
+              </View>
+
+              {/* Record Metrics Strip */}
+              <View className="flex-row pt-3.5 border-t border-white/15">
+                <View className="flex-1 items-center">
+                  <Text className="text-mint text-[10px] font-bold uppercase tracking-wider mb-0.5">
+                    Borrowers
+                  </Text>
+                  <Text className="text-white text-lg font-black tracking-tight">
+                    {stats.borrowers}
+                  </Text>
+                </View>
+                <View className="w-px bg-white/15 h-8 self-center" />
+                <View className="flex-1 items-center">
+                  <Text className="text-mint text-[10px] font-bold uppercase tracking-wider mb-0.5">
+                    Loans
+                  </Text>
+                  <Text className="text-white text-lg font-black tracking-tight">
+                    {stats.loans}
+                  </Text>
+                </View>
+                <View className="w-px bg-white/15 h-8 self-center" />
+                <View className="flex-1 items-center">
+                  <Text className="text-mint text-[10px] font-bold uppercase tracking-wider mb-0.5">
+                    Payments
+                  </Text>
+                  <Text className="text-white text-lg font-black tracking-tight">
+                    {stats.payments}
+                  </Text>
+                </View>
+              </View>
             </View>
 
-            <View className="flex-row items-center justify-between mb-3">
-              <View className="flex-1 pr-2">
-                <Text className="text-white text-2xl font-black tracking-tight">
-                  Settings
-                </Text>
-                <Text className="text-slate-300 text-xs font-medium mt-0.5">
-                  Private on-device ledger · Zero server needed
-                </Text>
-              </View>
-              <Frog mood="offline" size={64} />
+            {/* Section: Lending Defaults */}
+            <View className="flex-row items-center gap-1.5 mt-2 mb-2 ml-1">
+              <View className="w-1.5 h-1.5 rounded-full bg-forest-900/40" />
+              <Text className="text-[11px] font-black text-forest-900/70 tracking-widest uppercase">
+                LENDING DEFAULTS
+              </Text>
             </View>
 
-            {/* Record Metrics Strip */}
-            <View className="flex-row pt-3.5 border-t border-white/15">
-              <View className="flex-1 items-center">
-                <Text className="text-mint text-[10px] font-bold uppercase tracking-wider mb-0.5">
-                  Borrowers
-                </Text>
-                <Text className="text-white text-lg font-black tracking-tight">
-                  {stats.borrowers}
-                </Text>
-              </View>
-              <View className="w-px bg-white/15 h-8 self-center" />
-              <View className="flex-1 items-center">
-                <Text className="text-mint text-[10px] font-bold uppercase tracking-wider mb-0.5">
-                  Loans
-                </Text>
-                <Text className="text-white text-lg font-black tracking-tight">
-                  {stats.loans}
-                </Text>
-              </View>
-              <View className="w-px bg-white/15 h-8 self-center" />
-              <View className="flex-1 items-center">
-                <Text className="text-mint text-[10px] font-bold uppercase tracking-wider mb-0.5">
-                  Payments
-                </Text>
-                <Text className="text-white text-lg font-black tracking-tight">
-                  {stats.payments}
-                </Text>
-              </View>
-            </View>
-          </View>
-
-          {/* Section: Lending Defaults */}
-          <View className="flex-row items-center gap-1.5 mt-2 mb-2 ml-1">
-            <View className="w-1.5 h-1.5 rounded-full bg-forest-900/40" />
-            <Text className="text-[11px] font-black text-forest-900/70 tracking-widest uppercase">
-              LENDING DEFAULTS
-            </Text>
-          </View>
-
-          <View className="rounded-3xl bg-white border border-forest-900/10 p-4 shadow-xs mb-4">
-            <Text className="text-xs font-bold text-slate mb-2">
-              Default Interest Calculation
-            </Text>
-            <View className="flex-row flex-wrap gap-2 mb-3.5">
-              {[
-                { id: "none", label: "No Interest (0%)" },
-                { id: "percentage_monthly", label: "Monthly %" },
-                { id: "fixed_amount", label: "Fixed Fee (₱)" },
-                { id: "percentage_weekly", label: "Weekly %" },
-              ].map((opt) => {
-                const isSelected = defaultInterestType === opt.id;
-                return (
-                  <Pressable
-                    key={opt.id}
-                    onPress={() =>
-                      handleUpdateInterestType(opt.id as InterestTypePref)
-                    }
-                    className={`px-3 py-2 rounded-xl border flex-row items-center gap-1.5 ${
-                      isSelected
-                        ? "bg-forest-900 border-forest-900"
-                        : "bg-slate-50 border-border"
-                    }`}
-                  >
-                    {isSelected && (
-                      <Ionicons
-                        name="checkmark-circle"
-                        size={14}
-                        color="#A8DCC5"
-                      />
-                    )}
-                    <Text
-                      className={`text-xs font-bold ${
-                        isSelected ? "text-white" : "text-forest-900"
+            <View className="rounded-3xl bg-white border border-forest-900/10 p-4 shadow-xs mb-4">
+              <Text className="text-xs font-bold text-slate mb-2">
+                Default Interest Calculation
+              </Text>
+              <View className="flex-row flex-wrap gap-2 mb-3.5">
+                {[
+                  { id: "none", label: "No Interest (0%)" },
+                  { id: "percentage_monthly", label: "Monthly %" },
+                  { id: "fixed_amount", label: "Fixed Fee (₱)" },
+                  { id: "percentage_weekly", label: "Weekly %" },
+                ].map((opt) => {
+                  const isSelected = defaultInterestType === opt.id;
+                  return (
+                    <Pressable
+                      key={opt.id}
+                      onPress={() =>
+                        handleUpdateInterestType(opt.id as InterestTypePref)
+                      }
+                      className={`px-3 py-2 rounded-xl border flex-row items-center gap-1.5 ${
+                        isSelected
+                          ? "bg-forest-900 border-forest-900"
+                          : "bg-slate-50 border-border"
                       }`}
                     >
-                      {opt.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+                      {isSelected && (
+                        <Ionicons
+                          name="checkmark-circle"
+                          size={14}
+                          color="#A8DCC5"
+                        />
+                      )}
+                      <Text
+                        className={`text-xs font-bold ${
+                          isSelected ? "text-white" : "text-forest-900"
+                        }`}
+                      >
+                        {opt.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
 
-            {/* Interest Rate Selector (Visible when percentage is selected) */}
-            {(defaultInterestType === "percentage_monthly" ||
-              defaultInterestType === "percentage_weekly") && (
-              <View className="pt-3 border-t border-border/70 mb-3.5">
+              {/* Interest Rate Selector (Visible when percentage is selected) */}
+              {(defaultInterestType === "percentage_monthly" ||
+                defaultInterestType === "percentage_weekly") && (
+                <View className="pt-3 border-t border-border/70 mb-3.5">
+                  <Text className="text-xs font-bold text-slate mb-2">
+                    Default Interest Percentage
+                  </Text>
+                  <View className="flex-row items-center gap-2">
+                    {["3", "5", "10", "20"].map((rate) => {
+                      const isSelected = defaultRate === rate;
+                      return (
+                        <Pressable
+                          key={rate}
+                          onPress={() => handleUpdateRate(rate)}
+                          className={`flex-1 py-2 rounded-xl border items-center justify-center ${
+                            isSelected
+                              ? "bg-forest-900 border-forest-900"
+                              : "bg-slate-50 border-border"
+                          }`}
+                        >
+                          <Text
+                            className={`text-xs font-black ${
+                              isSelected ? "text-white" : "text-forest-900"
+                            }`}
+                          >
+                            {rate}%
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                    <View className="w-20 px-2.5 py-1.5 rounded-xl border border-border bg-slate-50 flex-row items-center">
+                      <TextInput
+                        value={defaultRate}
+                        onChangeText={handleUpdateRate}
+                        keyboardType="numeric"
+                        maxLength={4}
+                        className="flex-1 text-xs font-bold text-ink p-0 text-center"
+                        placeholder="Custom"
+                      />
+                      <Text className="text-xs font-bold text-slate ml-0.5">
+                        %
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              )}
+
+              {/* Default Due Date Duration */}
+              <View className="pt-3 border-t border-border/70">
                 <Text className="text-xs font-bold text-slate mb-2">
-                  Default Interest Percentage
+                  Default Repayment Period
                 </Text>
-                <View className="flex-row items-center gap-2">
-                  {["3", "5", "10", "20"].map((rate) => {
-                    const isSelected = defaultRate === rate;
+                <View className="flex-row gap-2">
+                  {[
+                    { id: "15", label: "15 Days" },
+                    { id: "30", label: "30 Days" },
+                    { id: "60", label: "60 Days" },
+                    { id: "none", label: "No Due Date" },
+                  ].map((term) => {
+                    const isSelected = defaultDueDays === term.id;
                     return (
                       <Pressable
-                        key={rate}
-                        onPress={() => handleUpdateRate(rate)}
+                        key={term.id}
+                        onPress={() =>
+                          handleUpdateDueDays(term.id as TermDaysPref)
+                        }
                         className={`flex-1 py-2 rounded-xl border items-center justify-center ${
                           isSelected
                             ? "bg-forest-900 border-forest-900"
@@ -570,388 +485,340 @@ export default function SettingsScreen() {
                         }`}
                       >
                         <Text
-                          className={`text-xs font-black ${
+                          className={`text-[11px] font-bold ${
                             isSelected ? "text-white" : "text-forest-900"
                           }`}
                         >
-                          {rate}%
+                          {term.label}
                         </Text>
                       </Pressable>
                     );
                   })}
-                  <View className="w-20 px-2.5 py-1.5 rounded-xl border border-border bg-slate-50 flex-row items-center">
-                    <TextInput
-                      value={defaultRate}
-                      onChangeText={handleUpdateRate}
-                      keyboardType="numeric"
-                      maxLength={4}
-                      className="flex-1 text-xs font-bold text-ink p-0 text-center"
-                      placeholder="Custom"
+                </View>
+              </View>
+            </View>
+
+            {/* Section: Data Vault & Backups */}
+            <View className="flex-row items-center gap-1.5 mt-2 mb-2 ml-1">
+              <View className="w-1.5 h-1.5 rounded-full bg-forest-900/40" />
+              <Text className="text-[11px] font-black text-forest-900/70 tracking-widest uppercase">
+                DATA VAULT & BACKUPS
+              </Text>
+            </View>
+
+            <View className="rounded-3xl bg-white border border-forest-900/10 overflow-hidden shadow-xs mb-4">
+              {/* CSV Export */}
+              <Pressable
+                className="flex-row items-center px-4 py-3.5 gap-3.5 active:bg-slate-50 min-h-[58px]"
+                onPress={handleExportCSV}
+              >
+                <View className="w-10 h-10 rounded-2xl bg-emerald-500/10 items-center justify-center">
+                  <Ionicons
+                    name="document-text-outline"
+                    size={21}
+                    color="#16A34A"
+                  />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-sm font-bold text-ink">
+                    Export Excel / CSV
+                  </Text>
+                  <Text className="text-xs text-slate mt-0.5">
+                    Shareable spreadsheet of debtors, loans & balances
+                  </Text>
+                </View>
+                <View className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200">
+                  <Text className="text-[10px] font-extrabold text-emerald-800">
+                    CSV
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
+              </Pressable>
+
+              <View className="h-px bg-border/60 mx-4" />
+
+              {/* JSON Export */}
+              <Pressable
+                className="flex-row items-center px-4 py-3.5 gap-3.5 active:bg-slate-50 min-h-[58px]"
+                onPress={handleExportJSON}
+              >
+                <View className="w-10 h-10 rounded-2xl bg-blue-500/10 items-center justify-center">
+                  <Ionicons
+                    name="cloud-download-outline"
+                    size={21}
+                    color="#2563EB"
+                  />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-sm font-bold text-ink">
+                    Export Full JSON Backup
+                  </Text>
+                  <Text className="text-xs text-slate mt-0.5">
+                    Portable device snapshot of your complete ledger
+                  </Text>
+                </View>
+                <View className="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200">
+                  <Text className="text-[10px] font-extrabold text-blue-800">
+                    JSON
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
+              </Pressable>
+
+              <View className="h-px bg-border/60 mx-4" />
+
+              {/* JSON Restore */}
+              <Pressable
+                className="flex-row items-center px-4 py-3.5 gap-3.5 active:bg-slate-50 min-h-[58px]"
+                onPress={() => setIsRestoreModalVisible(true)}
+              >
+                <View className="w-10 h-10 rounded-2xl bg-purple-500/10 items-center justify-center">
+                  <Ionicons
+                    name="cloud-upload-outline"
+                    size={21}
+                    color="#7C3AED"
+                  />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-sm font-bold text-ink">
+                    Restore from JSON Backup
+                  </Text>
+                  <Text className="text-xs text-slate mt-0.5">
+                    Import previously exported database to this phone
+                  </Text>
+                </View>
+                <View className="px-2 py-0.5 rounded-md bg-purple-50 border border-purple-200">
+                  <Text className="text-[10px] font-extrabold text-purple-800">
+                    IMPORT
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
+              </Pressable>
+
+              <View className="h-px bg-border/60 mx-4" />
+
+              {/* Offline Safety Guide */}
+              <Pressable
+                className="flex-row items-center px-4 py-3.5 gap-3.5 active:bg-slate-50 min-h-[58px]"
+                onPress={handleShowRecoveryGuide}
+              >
+                <View className="w-10 h-10 rounded-2xl bg-amber-500/10 items-center justify-center">
+                  <Ionicons
+                    name="shield-checkmark-outline"
+                    size={20}
+                    color="#D97706"
+                  />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-sm font-bold text-ink">
+                    Offline Storage & Safety Guide
+                  </Text>
+                  <Text className="text-xs text-slate mt-0.5">
+                    How your records stay protected on this device
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
+              </Pressable>
+            </View>
+
+            {/* Section: Testing & Demo Sandbox */}
+            <View className="flex-row items-center gap-1.5 mt-2 mb-2 ml-1">
+              <View className="w-1.5 h-1.5 rounded-full bg-forest-900/40" />
+              <Text className="text-[11px] font-black text-forest-900/70 tracking-widest uppercase">
+                DEMO & TESTING SANDBOX
+              </Text>
+            </View>
+
+            <View className="rounded-3xl bg-white border border-forest-900/10 p-4 shadow-xs mb-4">
+              <View className="flex-row items-center justify-between mb-3">
+                <View className="flex-1 pr-3">
+                  <Text className="text-sm font-bold text-ink">
+                    Generate 4 Realistic Demo Borrowers
+                  </Text>
+                  <Text className="text-xs text-slate mt-0.5 leading-4">
+                    Quickly populates Maria Santos, Juan dela Cruz, Nanay
+                    Gloria, and Kuya Cardo to test dashboard cards and tables.
+                  </Text>
+                </View>
+                <View className="w-10 h-10 rounded-2xl bg-forest-900/10 items-center justify-center">
+                  <Ionicons name="sparkles" size={20} color="#173D35" />
+                </View>
+              </View>
+
+              <Pressable
+                onPress={handleLoadSampleData}
+                disabled={isSeeding}
+                className={`min-h-[44px] rounded-2xl bg-forest-900 items-center justify-center flex-row gap-2 active:bg-forest-900/90 shadow-xs ${
+                  isSeeding ? "opacity-70" : ""
+                }`}
+              >
+                {isSeeding ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Ionicons name="flask-outline" size={17} color="#FFFFFF" />
+                    <Text className="text-white text-xs font-black tracking-wide uppercase">
+                      Load Demo Records
+                    </Text>
+                  </>
+                )}
+              </Pressable>
+            </View>
+
+            {/* Section: Application Overview */}
+            <View className="flex-row items-center gap-1.5 mt-2 mb-2 ml-1">
+              <View className="w-1.5 h-1.5 rounded-full bg-forest-900/40" />
+              <Text className="text-[11px] font-black text-forest-900/70 tracking-widest uppercase">
+                APPLICATION OVERVIEW
+              </Text>
+            </View>
+
+            <View className="rounded-3xl bg-white border border-forest-900/10 p-4 shadow-xs mb-4">
+              <View className="flex-row items-center justify-between pb-3 border-b border-border/60">
+                <View className="flex-row items-center gap-2.5">
+                  <View className="w-8 h-8 rounded-xl bg-forest-900/10 items-center justify-center">
+                    <Ionicons name="server-outline" size={17} color="#173D35" />
+                  </View>
+                  <Text className="text-xs font-bold text-ink">
+                    Database Engine
+                  </Text>
+                </View>
+                <View className="px-2.5 py-0.5 rounded-full bg-emerald-100 border border-emerald-200">
+                  <Text className="text-[10px] font-extrabold text-emerald-800">
+                    SQLite (WAL Mode)
+                  </Text>
+                </View>
+              </View>
+
+              <View className="flex-row items-center justify-between py-3 border-b border-border/60">
+                <View className="flex-row items-center gap-2.5">
+                  <View className="w-8 h-8 rounded-xl bg-forest-900/10 items-center justify-center">
+                    <Ionicons name="cash-outline" size={17} color="#173D35" />
+                  </View>
+                  <Text className="text-xs font-bold text-ink">
+                    Currency Format
+                  </Text>
+                </View>
+                <Text className="text-xs font-extrabold text-forest-900">
+                  Philippine Peso (₱ PHP)
+                </Text>
+              </View>
+
+              <View className="flex-row items-center justify-between pt-3">
+                <View className="flex-row items-center gap-2.5">
+                  <View className="w-8 h-8 rounded-xl bg-forest-900/10 items-center justify-center">
+                    <Ionicons
+                      name="information-circle-outline"
+                      size={17}
+                      color="#173D35"
                     />
-                    <Text className="text-xs font-bold text-slate ml-0.5">
-                      %
+                  </View>
+                  <Text className="text-xs font-bold text-ink">
+                    Build Version
+                  </Text>
+                </View>
+                <Text className="text-xs font-bold text-slate">
+                  v1.1.0 (Build 6)
+                </Text>
+              </View>
+            </View>
+
+            {/* Section: Account & Session */}
+            <View className="flex-row items-center gap-1.5 mt-2 mb-2 ml-1">
+              <View className="w-1.5 h-1.5 rounded-full bg-forest-900/40" />
+              <Text className="text-[11px] font-black text-forest-900/70 tracking-widest uppercase">
+                ACCOUNT & SESSION
+              </Text>
+            </View>
+
+            <View className="rounded-3xl bg-white border border-forest-900/10 p-4 shadow-xs mb-4">
+              <View className="flex-row items-center justify-between mb-3">
+                <View className="flex-row items-center gap-3 flex-1 pr-3">
+                  <View className="w-10 h-10 rounded-2xl bg-forest-900/10 items-center justify-center">
+                    <Ionicons
+                      name={
+                        isLoggedIn ? "person-outline" : "cloud-offline-outline"
+                      }
+                      size={20}
+                      color="#173D35"
+                    />
+                  </View>
+                  <View className="flex-1">
+                    <Text
+                      className="text-sm font-bold text-ink"
+                      numberOfLines={1}
+                    >
+                      {isLoggedIn
+                        ? user?.name || "Signed In"
+                        : "Guest Mode (Offline)"}
+                    </Text>
+                    <Text
+                      className="text-xs text-slate mt-0.5"
+                      numberOfLines={1}
+                    >
+                      {isLoggedIn
+                        ? user?.email || "Active session"
+                        : isGuest
+                          ? "Local records only — sign in to sync"
+                          : "No active session"}
                     </Text>
                   </View>
                 </View>
               </View>
-            )}
 
-            {/* Default Due Date Duration */}
-            <View className="pt-3 border-t border-border/70">
-              <Text className="text-xs font-bold text-slate mb-2">
-                Default Repayment Period
-              </Text>
-              <View className="flex-row gap-2">
-                {[
-                  { id: "15", label: "15 Days" },
-                  { id: "30", label: "30 Days" },
-                  { id: "60", label: "60 Days" },
-                  { id: "none", label: "No Due Date" },
-                ].map((term) => {
-                  const isSelected = defaultDueDays === term.id;
-                  return (
-                    <Pressable
-                      key={term.id}
-                      onPress={() =>
-                        handleUpdateDueDays(term.id as TermDaysPref)
-                      }
-                      className={`flex-1 py-2 rounded-xl border items-center justify-center ${
-                        isSelected
-                          ? "bg-forest-900 border-forest-900"
-                          : "bg-slate-50 border-border"
-                      }`}
-                    >
-                      <Text
-                        className={`text-[11px] font-bold ${
-                          isSelected ? "text-white" : "text-forest-900"
-                        }`}
-                      >
-                        {term.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-          </View>
-
-          {/* Section: Data Vault & Backups */}
-          <View className="flex-row items-center gap-1.5 mt-2 mb-2 ml-1">
-            <View className="w-1.5 h-1.5 rounded-full bg-forest-900/40" />
-            <Text className="text-[11px] font-black text-forest-900/70 tracking-widest uppercase">
-              DATA VAULT & BACKUPS
-            </Text>
-          </View>
-
-          <View className="rounded-3xl bg-white border border-forest-900/10 overflow-hidden shadow-xs mb-4">
-            {/* CSV Export */}
-            <Pressable
-              className="flex-row items-center px-4 py-3.5 gap-3.5 active:bg-slate-50 min-h-[58px]"
-              onPress={handleExportCSV}
-            >
-              <View className="w-10 h-10 rounded-2xl bg-emerald-500/10 items-center justify-center">
-                <Ionicons
-                  name="document-text-outline"
-                  size={21}
-                  color="#16A34A"
-                />
-              </View>
-              <View className="flex-1">
-                <Text className="text-sm font-bold text-ink">
-                  Export Excel / CSV
-                </Text>
-                <Text className="text-xs text-slate mt-0.5">
-                  Shareable spreadsheet of debtors, loans & balances
-                </Text>
-              </View>
-              <View className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200">
-                <Text className="text-[10px] font-extrabold text-emerald-800">
-                  CSV
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
-            </Pressable>
-
-            <View className="h-px bg-border/60 mx-4" />
-
-            {/* JSON Export */}
-            <Pressable
-              className="flex-row items-center px-4 py-3.5 gap-3.5 active:bg-slate-50 min-h-[58px]"
-              onPress={handleExportJSON}
-            >
-              <View className="w-10 h-10 rounded-2xl bg-blue-500/10 items-center justify-center">
-                <Ionicons
-                  name="cloud-download-outline"
-                  size={21}
-                  color="#2563EB"
-                />
-              </View>
-              <View className="flex-1">
-                <Text className="text-sm font-bold text-ink">
-                  Export Full JSON Backup
-                </Text>
-                <Text className="text-xs text-slate mt-0.5">
-                  Portable device snapshot of your complete ledger
-                </Text>
-              </View>
-              <View className="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200">
-                <Text className="text-[10px] font-extrabold text-blue-800">
-                  JSON
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
-            </Pressable>
-
-            <View className="h-px bg-border/60 mx-4" />
-
-            {/* JSON Restore */}
-            <Pressable
-              className="flex-row items-center px-4 py-3.5 gap-3.5 active:bg-slate-50 min-h-[58px]"
-              onPress={() => setIsRestoreModalVisible(true)}
-            >
-              <View className="w-10 h-10 rounded-2xl bg-purple-500/10 items-center justify-center">
-                <Ionicons
-                  name="cloud-upload-outline"
-                  size={21}
-                  color="#7C3AED"
-                />
-              </View>
-              <View className="flex-1">
-                <Text className="text-sm font-bold text-ink">
-                  Restore from JSON Backup
-                </Text>
-                <Text className="text-xs text-slate mt-0.5">
-                  Import previously exported database to this phone
-                </Text>
-              </View>
-              <View className="px-2 py-0.5 rounded-md bg-purple-50 border border-purple-200">
-                <Text className="text-[10px] font-extrabold text-purple-800">
-                  IMPORT
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
-            </Pressable>
-
-            <View className="h-px bg-border/60 mx-4" />
-
-            {/* Offline Safety Guide */}
-            <Pressable
-              className="flex-row items-center px-4 py-3.5 gap-3.5 active:bg-slate-50 min-h-[58px]"
-              onPress={handleShowRecoveryGuide}
-            >
-              <View className="w-10 h-10 rounded-2xl bg-amber-500/10 items-center justify-center">
-                <Ionicons
-                  name="shield-checkmark-outline"
-                  size={20}
-                  color="#D97706"
-                />
-              </View>
-              <View className="flex-1">
-                <Text className="text-sm font-bold text-ink">
-                  Offline Storage & Safety Guide
-                </Text>
-                <Text className="text-xs text-slate mt-0.5">
-                  How your records stay protected on this device
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
-            </Pressable>
-          </View>
-
-          {/* Section: Testing & Demo Sandbox */}
-          <View className="flex-row items-center gap-1.5 mt-2 mb-2 ml-1">
-            <View className="w-1.5 h-1.5 rounded-full bg-forest-900/40" />
-            <Text className="text-[11px] font-black text-forest-900/70 tracking-widest uppercase">
-              DEMO & TESTING SANDBOX
-            </Text>
-          </View>
-
-          <View className="rounded-3xl bg-white border border-forest-900/10 p-4 shadow-xs mb-4">
-            <View className="flex-row items-center justify-between mb-3">
-              <View className="flex-1 pr-3">
-                <Text className="text-sm font-bold text-ink">
-                  Generate 4 Realistic Demo Borrowers
-                </Text>
-                <Text className="text-xs text-slate mt-0.5 leading-4">
-                  Quickly populates Maria Santos, Juan dela Cruz, Nanay Gloria,
-                  and Kuya Cardo to test dashboard cards and tables.
-                </Text>
-              </View>
-              <View className="w-10 h-10 rounded-2xl bg-forest-900/10 items-center justify-center">
-                <Ionicons name="sparkles" size={20} color="#173D35" />
-              </View>
-            </View>
-
-            <Pressable
-              onPress={handleLoadSampleData}
-              disabled={isSeeding}
-              className={`min-h-[44px] rounded-2xl bg-forest-900 items-center justify-center flex-row gap-2 active:bg-forest-900/90 shadow-xs ${
-                isSeeding ? "opacity-70" : ""
-              }`}
-            >
-              {isSeeding ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <>
-                  <Ionicons name="flask-outline" size={17} color="#FFFFFF" />
-                  <Text className="text-white text-xs font-black tracking-wide uppercase">
-                    Load Demo Records
-                  </Text>
-                </>
-              )}
-            </Pressable>
-          </View>
-
-          {/* Section: Application Overview */}
-          <View className="flex-row items-center gap-1.5 mt-2 mb-2 ml-1">
-            <View className="w-1.5 h-1.5 rounded-full bg-forest-900/40" />
-            <Text className="text-[11px] font-black text-forest-900/70 tracking-widest uppercase">
-              APPLICATION OVERVIEW
-            </Text>
-          </View>
-
-          <View className="rounded-3xl bg-white border border-forest-900/10 p-4 shadow-xs mb-4">
-            <View className="flex-row items-center justify-between pb-3 border-b border-border/60">
-              <View className="flex-row items-center gap-2.5">
-                <View className="w-8 h-8 rounded-xl bg-forest-900/10 items-center justify-center">
-                  <Ionicons name="server-outline" size={17} color="#173D35" />
-                </View>
-                <Text className="text-xs font-bold text-ink">
-                  Database Engine
-                </Text>
-              </View>
-              <View className="px-2.5 py-0.5 rounded-full bg-emerald-100 border border-emerald-200">
-                <Text className="text-[10px] font-extrabold text-emerald-800">
-                  SQLite (WAL Mode)
-                </Text>
-              </View>
-            </View>
-
-            <View className="flex-row items-center justify-between py-3 border-b border-border/60">
-              <View className="flex-row items-center gap-2.5">
-                <View className="w-8 h-8 rounded-xl bg-forest-900/10 items-center justify-center">
-                  <Ionicons name="cash-outline" size={17} color="#173D35" />
-                </View>
-                <Text className="text-xs font-bold text-ink">
-                  Currency Format
-                </Text>
-              </View>
-              <Text className="text-xs font-extrabold text-forest-900">
-                Philippine Peso (₱ PHP)
-              </Text>
-            </View>
-
-            <View className="flex-row items-center justify-between pt-3">
-              <View className="flex-row items-center gap-2.5">
-                <View className="w-8 h-8 rounded-xl bg-forest-900/10 items-center justify-center">
-                  <Ionicons
-                    name="information-circle-outline"
-                    size={17}
-                    color="#173D35"
-                  />
-                </View>
-                <Text className="text-xs font-bold text-ink">
-                  Build Version
-                </Text>
-              </View>
-              <Text className="text-xs font-bold text-slate">
-                v1.1.0 (Build 6)
-              </Text>
-            </View>
-          </View>
-
-          {/* Section: Account & Session */}
-          <View className="flex-row items-center gap-1.5 mt-2 mb-2 ml-1">
-            <View className="w-1.5 h-1.5 rounded-full bg-forest-900/40" />
-            <Text className="text-[11px] font-black text-forest-900/70 tracking-widest uppercase">
-              ACCOUNT & SESSION
-            </Text>
-          </View>
-
-          <View className="rounded-3xl bg-white border border-forest-900/10 p-4 shadow-xs mb-4">
-            <View className="flex-row items-center justify-between mb-3">
-              <View className="flex-row items-center gap-3 flex-1 pr-3">
-                <View className="w-10 h-10 rounded-2xl bg-forest-900/10 items-center justify-center">
-                  <Ionicons
-                    name={
-                      isLoggedIn ? "person-outline" : "cloud-offline-outline"
-                    }
-                    size={20}
-                    color="#173D35"
-                  />
-                </View>
-                <View className="flex-1">
-                  <Text
-                    className="text-sm font-bold text-ink"
-                    numberOfLines={1}
-                  >
-                    {isLoggedIn
-                      ? user?.name || "Signed In"
-                      : "Guest Mode (Offline)"}
-                  </Text>
-                  <Text className="text-xs text-slate mt-0.5" numberOfLines={1}>
-                    {isLoggedIn
-                      ? user?.email || "Active session"
-                      : isGuest
-                        ? "Local records only — sign in to sync"
-                        : "No active session"}
-                  </Text>
-                </View>
-              </View>
-            </View>
-
-            <Pressable
-              onPress={() => {
-                Alert.alert(
-                  isLoggedIn ? "Log Out" : "Exit Guest Mode",
-                  isLoggedIn
-                    ? "End your current session? Your local records will remain safe on this device."
-                    : "Return to the sign-in screen? Your local records will remain safe on this device.",
-                  [
-                    { text: "Cancel", style: "cancel" },
-                    {
-                      text: isLoggedIn ? "Log Out" : "Exit Guest Mode",
-                      style: "destructive",
-                      onPress: () => {
-                        void logout();
+              <Pressable
+                onPress={() => {
+                  Alert.alert(
+                    isLoggedIn ? "Log Out" : "Exit Guest Mode",
+                    isLoggedIn
+                      ? "End your current session? Your local records will remain safe on this device."
+                      : "Return to the sign-in screen? Your local records will remain safe on this device.",
+                    [
+                      { text: "Cancel", style: "cancel" },
+                      {
+                        text: isLoggedIn ? "Log Out" : "Exit Guest Mode",
+                        style: "destructive",
+                        onPress: () => {
+                          void logout();
+                        },
                       },
-                    },
-                  ],
-                );
-              }}
-              className="min-h-[46px] rounded-2xl border border-danger-600/30 bg-danger-600/10 items-center justify-center flex-row gap-2 active:bg-danger-600/20"
-            >
-              <Ionicons name="log-out-outline" size={18} color="#B83D3D" />
-              <Text className="text-danger-600 text-xs font-black tracking-wide uppercase">
-                {isLoggedIn ? "Log Out" : "Sign In / Exit Guest Mode"}
-              </Text>
-            </Pressable>
-          </View>
-
-          {/* Section: Danger Zone */}
-          <View className="rounded-3xl bg-white border border-danger-600/30 p-4 shadow-xs mt-2 mb-6">
-            <View className="flex-row items-center gap-2 mb-2">
-              <Ionicons name="warning-outline" size={18} color="#B83D3D" />
-              <Text className="text-xs font-black text-danger-600 uppercase tracking-wider">
-                Reset Local Database
-              </Text>
+                    ],
+                  );
+                }}
+                className="min-h-[46px] rounded-2xl border border-danger-600/30 bg-danger-600/10 items-center justify-center flex-row gap-2 active:bg-danger-600/20"
+              >
+                <Ionicons name="log-out-outline" size={18} color="#B83D3D" />
+                <Text className="text-danger-600 text-xs font-black tracking-wide uppercase">
+                  {isLoggedIn ? "Log Out" : "Sign In / Exit Guest Mode"}
+                </Text>
+              </Pressable>
             </View>
-            <Text className="text-xs text-slate leading-4 mb-3">
-              Permanently erase all borrowers, loans, and payments stored on
-              this phone. Make sure to export a backup first if needed.
-            </Text>
 
-            <Pressable
-              onPress={handleClearLocalData}
-              className="min-h-[46px] rounded-2xl border border-danger-600/40 bg-danger-600/10 items-center justify-center flex-row gap-2 active:bg-danger-600/20"
-            >
-              <Ionicons name="trash-outline" size={17} color="#B83D3D" />
-              <Text className="text-danger-600 text-xs font-black tracking-wide uppercase">
-                Erase All Local Records
+            {/* Section: Danger Zone */}
+            <View className="rounded-3xl bg-white border border-danger-600/30 p-4 shadow-xs mt-2 mb-6">
+              <View className="flex-row items-center gap-2 mb-2">
+                <Ionicons name="warning-outline" size={18} color="#B83D3D" />
+                <Text className="text-xs font-black text-danger-600 uppercase tracking-wider">
+                  Reset Local Database
+                </Text>
+              </View>
+              <Text className="text-xs text-slate leading-4 mb-3">
+                Permanently erase all borrowers, loans, and payments stored on
+                this phone. Make sure to export a backup first if needed.
               </Text>
-            </Pressable>
-          </View>
-        </ScrollView>
+
+              <Pressable
+                onPress={handleClearLocalData}
+                className="min-h-[46px] rounded-2xl border border-danger-600/40 bg-danger-600/10 items-center justify-center flex-row gap-2 active:bg-danger-600/20"
+              >
+                <Ionicons name="trash-outline" size={17} color="#B83D3D" />
+                <Text className="text-danger-600 text-xs font-black tracking-wide uppercase">
+                  Erase All Local Records
+                </Text>
+              </Pressable>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </SafeAreaView>
 
       {/* Restore JSON Modal */}
@@ -962,7 +829,7 @@ export default function SettingsScreen() {
         onRequestClose={() => setIsRestoreModalVisible(false)}
       >
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          behavior="padding"
           className="flex-1 justify-end bg-black/60"
         >
           <View className="bg-white rounded-t-3xl p-5 max-h-[85%] border-t border-border">
@@ -984,7 +851,13 @@ export default function SettingsScreen() {
               </Pressable>
             </View>
 
-            <ScrollView className="py-4" showsVerticalScrollIndicator={false}>
+            <ScrollView
+              className="py-4"
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
+              showsVerticalScrollIndicator={false}
+            >
               <Text className="text-xs font-semibold text-slate mb-2">
                 Paste the full JSON content from a previously exported backup
                 file:
@@ -1045,6 +918,17 @@ export default function SettingsScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      {/* Reset Local Database Confirmation Modal */}
+      <ConfirmModal
+        visible={isClearConfirmOpen}
+        title="Erase Local Database?"
+        message="This will permanently delete all borrowers, loans, and payments stored on this device. This action cannot be undone."
+        confirmText="Erase All"
+        loading={isClearing}
+        onCancel={() => setIsClearConfirmOpen(false)}
+        onConfirm={confirmClearLocalData}
+      />
     </View>
   );
 }

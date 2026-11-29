@@ -136,6 +136,8 @@ export function AuthModal({ visible, onClose, onSuccess }: AuthModalProps) {
           <ScrollView
             contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
           >
             {/* Mode Switcher */}
             <View className="flex-row bg-border/60 p-1 rounded-xl mb-5">

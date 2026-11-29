@@ -21,6 +21,7 @@ import { calculateLoanBalance } from "@/services/balance/calculateBalance";
 import { Borrower } from "@/types/database";
 import { Frog, FrogMood } from "@/components/frog";
 import { FeedbackModal } from "@/components/feedback-modal";
+import { ConfirmModal } from "@/components/confirm-modal";
 import { generateUUID } from "@/services/uuid";
 import { enforceImmersiveSystemBars } from "@/utils/system-bars";
 
@@ -28,6 +29,7 @@ interface BorrowerFormModalProps {
   visible: boolean;
   onClose: () => void;
   onSuccess?: (borrower: Borrower) => void;
+  onAddTransaction?: (borrower: Borrower) => void;
   editingBorrower?: Borrower | null;
   onDelete?: (borrower: Borrower) => void;
 }
@@ -48,6 +50,7 @@ export function BorrowerFormModal({
   visible,
   onClose,
   onSuccess,
+  onAddTransaction,
   editingBorrower,
   onDelete,
 }: BorrowerFormModalProps) {
@@ -128,6 +131,16 @@ export function BorrowerFormModal({
     }
   };
 
+  const handleAddTransaction = () => {
+    const saved = feedback?.savedBorrower;
+    setFeedback(null);
+    resetForm();
+    onClose();
+    if (saved) {
+      onAddTransaction?.(saved);
+    }
+  };
+
   const toggleTag = (tag: string) => {
     setSelectedTag((prev) => (prev === tag ? null : tag));
   };
@@ -142,7 +155,8 @@ export function BorrowerFormModal({
         type: "error",
         mood: "thinking",
         title: "Kinahanglan og Ngalan",
-        message: "Palihug ibutang ang kompletong ngalan sa mangungutang una kini i-save.",
+        message:
+          "Palihug ibutang ang kompletong ngalan sa mangungutang una kini i-save.",
         buttonText: "Ibutang ang Ngalan",
       });
       return;
@@ -158,7 +172,8 @@ export function BorrowerFormModal({
           type: "error",
           mood: "thinking",
           title: "Sayop ang Phone Number",
-          message: "Palihug ibutang ang insaktong 11-digit mobile number (pananglitan: 09171234567 o +639171234567).",
+          message:
+            "Palihug ibutang ang insaktong 11-digit mobile number (pananglitan: 09171234567 o +639171234567).",
           buttonText: "Tarunga ang Numero",
         });
         return;
@@ -216,7 +231,7 @@ export function BorrowerFormModal({
           mood: "celebrate",
           title: "Borrower Added!",
           message: `${savedBorrower.name} has been added to your borrower directory.`,
-          buttonText: "Human na (Done)",
+          buttonText: "Done",
           savedBorrower,
         });
       }
@@ -274,6 +289,14 @@ export function BorrowerFormModal({
     }
   };
 
+  const showAddTransaction = Boolean(
+    feedback &&
+    feedback.type === "success" &&
+    !isEditing &&
+    feedback.savedBorrower &&
+    onAddTransaction,
+  );
+
   return (
     <Modal
       visible={visible}
@@ -285,7 +308,8 @@ export function BorrowerFormModal({
     >
       <SafeAreaView className="flex-1 bg-paper" edges={["top", "bottom"]}>
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior="padding"
+          keyboardVerticalOffset={Platform.OS === "ios" ? 12 : 0}
           className="flex-1 relative"
         >
           {/* Top Back Action Bar */}
@@ -308,6 +332,8 @@ export function BorrowerFormModal({
             className="flex-1 px-5"
             contentContainerStyle={{ paddingTop: 8, paddingBottom: 40 }}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
           >
             {/* Natural Mascot Header (no box-in-box) */}
             <View className="items-center mb-6">
@@ -541,81 +567,40 @@ export function BorrowerFormModal({
           </ScrollView>
 
           {/* Delete Confirmation Modal */}
-          {isDeleteConfirmOpen && editingBorrower && (
-            <Modal
-              visible={isDeleteConfirmOpen}
-              transparent
-              animationType="fade"
-              onRequestClose={() => setIsDeleteConfirmOpen(false)}
-            >
-              <Pressable
-                className="flex-1 bg-black/60 items-center justify-center p-5"
-                onPress={() => setIsDeleteConfirmOpen(false)}
-              >
-                <Pressable
-                  className="w-full max-w-sm rounded-3xl bg-white p-6 items-center shadow-lg border border-border/40"
-                  onPress={(e) => e.stopPropagation()}
-                >
-                  <View className="w-16 h-16 rounded-full bg-red-100 items-center justify-center mb-3">
-                    <Frog mood="thinking" size={54} />
-                  </View>
-                  <Text className="text-xl font-black text-forest-900 text-center tracking-tight">
-                    Papason si {editingBorrower.name}?
-                  </Text>
-                  <Text className="text-xs text-slate-600 text-center mt-2 leading-relaxed">
-                    Sigurado ka nga gusto nimo tangtangon kining mangungutang sa imong listahan?
-                  </Text>
-
-                  <View className="flex-row gap-3 mt-6 w-full">
-                    <Pressable
-                      onPress={() => setIsDeleteConfirmOpen(false)}
-                      className="flex-1 py-3.5 rounded-2xl bg-forest-900/10 items-center active:bg-forest-900/20"
-                    >
-                      <Text className="text-sm font-bold text-forest-900">
-                        Kanselahon
-                      </Text>
-                    </Pressable>
-
-                    <Pressable
-                      disabled={isSubmitting}
-                      onPress={async () => {
-                        setIsDeleteConfirmOpen(false);
-                        setIsSubmitting(true);
-                        try {
-                          await borrowerHelper.softDelete(
-                            db,
-                            editingBorrower.id,
-                          );
-                          const deleted = editingBorrower;
-                          resetForm();
-                          onClose();
-                          onDelete?.(deleted);
-                        } catch (err) {
-                          console.error("Failed to delete borrower:", err);
-                          setFeedback({
-                            visible: true,
-                            type: "error",
-                            mood: "thinking",
-                            title: "Delete Failed",
-                            message:
-                              "Adunay problema sa pagpapas. Palihug suwayi pag-usab.",
-                            buttonText: "Suwayi Pag-usab",
-                          });
-                        } finally {
-                          setIsSubmitting(false);
-                        }
-                      }}
-                      className="flex-1 py-3.5 rounded-2xl bg-danger items-center active:bg-danger/90"
-                    >
-                      <Text className="text-sm font-extrabold text-white">
-                        Oo, Papasa
-                      </Text>
-                    </Pressable>
-                  </View>
-                </Pressable>
-              </Pressable>
-            </Modal>
-          )}
+          <ConfirmModal
+            visible={isDeleteConfirmOpen && Boolean(editingBorrower)}
+            title={editingBorrower ? `Papason si ${editingBorrower.name}?` : ""}
+            message="Sigurado ka nga gusto nimo tangtangon kining mangungutang sa imong listahan?"
+            cancelText="Kanselahon"
+            confirmText="Oo, Papasa"
+            loading={isSubmitting}
+            onCancel={() => setIsDeleteConfirmOpen(false)}
+            onConfirm={async () => {
+              if (!editingBorrower) return;
+              setIsDeleteConfirmOpen(false);
+              setIsSubmitting(true);
+              try {
+                await borrowerHelper.softDelete(db, editingBorrower.id);
+                const deleted = editingBorrower;
+                resetForm();
+                onClose();
+                onDelete?.(deleted);
+              } catch (err) {
+                console.error("Failed to delete borrower:", err);
+                setFeedback({
+                  visible: true,
+                  type: "error",
+                  mood: "thinking",
+                  title: "Delete Failed",
+                  message:
+                    "Adunay problema sa pagpapas. Palihug suwayi pag-usab.",
+                  buttonText: "Suwayi Pag-usab",
+                });
+              } finally {
+                setIsSubmitting(false);
+              }
+            }}
+          />
 
           {feedback && (
             <FeedbackModal
@@ -628,8 +613,20 @@ export function BorrowerFormModal({
               title={feedback.title}
               message={feedback.message}
               buttonText={
-                feedback.buttonText ||
-                (feedback.type === "success" ? "Done" : "Try Again")
+                showAddTransaction
+                  ? "Add Utang Record"
+                  : feedback.buttonText ||
+                    (feedback.type === "success" ? "Done" : "Try Again")
+              }
+              onPrimaryPress={
+                showAddTransaction ? handleAddTransaction : undefined
+              }
+              primaryIcon={showAddTransaction ? "add-circle" : undefined}
+              secondaryButtonText={
+                showAddTransaction ? "Done, later na lang" : undefined
+              }
+              onSecondaryPress={
+                showAddTransaction ? handleFeedbackClose : undefined
               }
               onClose={handleFeedbackClose}
             />

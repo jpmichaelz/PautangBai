@@ -15,6 +15,7 @@ import { formatPHP } from "@/services/interest/calculateInterest";
 import { calculateLoanBalance } from "@/services/balance/calculateBalance";
 import { parseLocalDate } from "@/services/date/dateUtils";
 import { enforceImmersiveSystemBars } from "@/utils/system-bars";
+import { Colors } from "@/constants/theme";
 import DashboardBg from "@/assets/images/DASHBOARD_BG.svg";
 
 const SHORT_MONTHS = [
@@ -37,13 +38,6 @@ function formatReadableDate(dateStr?: string | null): string {
   const d = parseLocalDate(dateStr);
   if (isNaN(d.getTime())) return dateStr;
   return `${SHORT_MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
-}
-
-function getInitials(name?: string): string {
-  if (!name) return "?";
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
 interface BorrowerDetailModalProps {
@@ -182,38 +176,39 @@ export function BorrowerDetailModal({
             showsVerticalScrollIndicator={false}
           >
             {/* Identity Card */}
-            <View className="rounded-3xl p-5 bg-white border border-border shadow-xs gap-4">
-              <View className="flex-row items-center gap-3.5">
-                <View className="w-14 h-14 rounded-full bg-mint/40 border border-border items-center justify-center shrink-0">
-                  <Text className="text-lg font-black text-forest-900">
-                    {getInitials(borrower.name)}
+            <View
+              style={[borrowerDetailStyles.cardShadow, { borderColor: "#95CCA7" }]}
+              className="rounded-2xl bg-white border overflow-hidden"
+            >
+              <View className="px-4 pt-4 pb-3.5 bg-white">
+                <View className="flex-row items-center gap-2 flex-wrap">
+                  <Text className="text-xl font-black text-ink">
+                    {borrower.name}
                   </Text>
+                  {tag && (
+                    <View className="px-2 py-0.5 rounded-md bg-mint/40 border border-border">
+                      <Text className="text-[11px] font-bold text-forest-900">
+                        {tag}
+                      </Text>
+                    </View>
+                  )}
                 </View>
-
-                <View className="flex-1">
-                  <View className="flex-row items-center gap-2 flex-wrap">
-                    <Text className="text-xl font-black text-ink">
-                      {borrower.name}
-                    </Text>
-                    {tag && (
-                      <View className="px-2 py-0.5 rounded-md bg-mint/40 border border-border">
-                        <Text className="text-[11px] font-bold text-forest-900">
-                          {tag}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                  <Text className="text-xs text-slate font-medium mt-1">
-                    Added {formatReadableDate(borrower.created_at)}
-                  </Text>
-                </View>
+                <Text className="text-xs text-slate font-medium mt-1">
+                  Added {formatReadableDate(borrower.created_at)}
+                </Text>
               </View>
 
-              {/* Contact & Info Rows */}
-              <View className="rounded-2xl bg-slate-50 border border-slate-100 p-3.5 gap-2.5">
+              {/* Contact & Info Band */}
+              <View
+                className="px-4 py-3.5 border-t gap-2.5"
+                style={{
+                  backgroundColor: "#F1FAF4",
+                  borderTopColor: "#D5ECDD",
+                }}
+              >
                 <View className="flex-row items-center justify-between gap-2">
                   <View className="flex-row items-center gap-2.5 flex-1">
-                    <Ionicons name="call-outline" size={16} color="#287A63" />
+                    <Ionicons name="call-outline" size={16} color={Colors.light.primary} />
                     <Text className="text-sm font-semibold text-ink">
                       {borrower.phone || "No phone number"}
                     </Text>
@@ -221,12 +216,12 @@ export function BorrowerDetailModal({
                   {borrower.phone ? (
                     <Pressable
                       onPress={handleCall}
-                      className="px-3 py-1.5 rounded-full bg-bai active:opacity-85 flex-row items-center gap-1"
+                      className="min-h-[36px] px-3.5 py-1.5 rounded-full bg-forest-900 active:opacity-85 flex-row items-center gap-1.5"
                       accessibilityRole="button"
                       accessibilityLabel={`Call ${borrower.name}`}
                     >
                       <Ionicons name="call" size={12} color="#FFFFFF" />
-                      <Text className="text-[11px] font-extrabold text-white">
+                      <Text className="text-xs font-extrabold text-white">
                         Call
                       </Text>
                     </Pressable>
@@ -234,8 +229,11 @@ export function BorrowerDetailModal({
                 </View>
 
                 {borrower.email ? (
-                  <View className="flex-row items-center gap-2.5 pt-2 border-t border-slate-200/70">
-                    <Ionicons name="mail-outline" size={16} color="#287A63" />
+                  <View
+                    className="flex-row items-center gap-2.5 pt-2 border-t"
+                    style={{ borderTopColor: "#D5ECDD" }}
+                  >
+                    <Ionicons name="mail-outline" size={16} color={Colors.light.primary} />
                     <Text className="text-sm font-medium text-ink flex-1">
                       {borrower.email}
                     </Text>
@@ -243,11 +241,14 @@ export function BorrowerDetailModal({
                 ) : null}
 
                 {borrower.address ? (
-                  <View className="flex-row items-start gap-2.5 pt-2 border-t border-slate-200/70">
+                  <View
+                    className="flex-row items-start gap-2.5 pt-2 border-t"
+                    style={{ borderTopColor: "#D5ECDD" }}
+                  >
                     <Ionicons
                       name="location-outline"
                       size={16}
-                      color="#287A63"
+                      color={Colors.light.primary}
                       style={{ marginTop: 2 }}
                     />
                     <Text className="text-sm font-medium text-ink flex-1">
@@ -257,14 +258,20 @@ export function BorrowerDetailModal({
                 ) : null}
 
                 {cleanNotes ? (
-                  <View className="flex-row items-start gap-2.5 pt-2 border-t border-slate-200/70">
+                  <View
+                    className="flex-row items-start gap-2.5 pt-2 border-t"
+                    style={{ borderTopColor: "#D5ECDD" }}
+                  >
                     <Ionicons
                       name="document-text-outline"
                       size={16}
-                      color="#287A63"
+                      color={Colors.light.primary}
                       style={{ marginTop: 2 }}
                     />
-                    <Text className="text-xs font-medium text-slate flex-1 leading-5">
+                    <Text
+                      className="text-xs font-medium flex-1 leading-5"
+                      style={{ color: "#4A6157" }}
+                    >
                       {cleanNotes}
                     </Text>
                   </View>
@@ -343,7 +350,10 @@ export function BorrowerDetailModal({
               </View>
 
               {loanSummaries.length === 0 ? (
-                <View className="rounded-3xl p-6 bg-white border border-border items-center gap-2">
+                <View
+                  style={[borrowerDetailStyles.cardShadow, { borderColor: "#95CCA7" }]}
+                  className="rounded-2xl p-6 bg-white border items-center gap-2"
+                >
                   <Ionicons name="wallet-outline" size={28} color="#66716D" />
                   <Text className="text-sm font-bold text-forest-900">
                     No loans recorded yet
@@ -358,10 +368,18 @@ export function BorrowerDetailModal({
                   <Pressable
                     key={loan.id}
                     onPress={() => onSelectLoan?.(loan)}
-                    className={`rounded-2xl p-4 border shadow-xs gap-2.5 active:opacity-90 ${
-                      balance.isPaid
-                        ? "bg-emerald-50/70 border-emerald-200"
-                        : "bg-white border-border"
+                    style={[
+                      borrowerDetailStyles.cardShadow,
+                      {
+                        borderColor: balance.isPaid
+                          ? "#B8DFC5"
+                          : balance.isOverdue
+                            ? "#E5A8A8"
+                            : "#95CCA7",
+                      },
+                    ]}
+                    className={`rounded-2xl p-4 border gap-2.5 active:opacity-90 ${
+                      balance.isPaid ? "bg-[#F3FAF6]" : "bg-white"
                     }`}
                   >
                     <View className="flex-row items-center justify-between gap-2">
@@ -443,7 +461,7 @@ export function BorrowerDetailModal({
             <View className="px-4 pt-2 pb-3">
               <Pressable
                 onPress={() => onCreateLoan(borrower)}
-                className="py-3.5 rounded-2xl bg-forest-900 flex-row items-center justify-center gap-2 active:opacity-90"
+                className="min-h-[52px] py-3.5 rounded-2xl bg-forest-900 flex-row items-center justify-center gap-2 active:opacity-85"
                 accessibilityRole="button"
                 accessibilityLabel={`Create new loan for ${borrower.name}`}
               >
@@ -459,3 +477,13 @@ export function BorrowerDetailModal({
     </Modal>
   );
 }
+
+const borrowerDetailStyles = StyleSheet.create({
+  cardShadow: {
+    shadowColor: Colors.light.primaryDark,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+});

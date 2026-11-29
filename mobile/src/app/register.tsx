@@ -226,7 +226,7 @@ export default function RegisterScreen({
                   error ? "border-danger-600/30" : "border-frog"
                 }`}
               >
-                <Frog mood={error ? "thinking" : "happy"} size={80} />
+                <Frog mood={error ? "error" : "happy"} size={80} />
               </View>
               <Text className="text-xl font-black text-forest-900 tracking-tight mt-1.5 text-center">
                 Create Account
