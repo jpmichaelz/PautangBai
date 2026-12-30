@@ -16,4 +16,7 @@ export const en = {
   "common.dismissDialog": "Dismiss dialog",
   "common.moreActions": "More actions",
   "common.closeMenu": "Close menu",
+  "settings.languageSection": "LANGUAGE",
+  "settings.languageTitle": "Language",
+  "settings.languageSubtitle": "Choose app language (works offline)",
 } as const;

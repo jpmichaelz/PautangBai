@@ -18,4 +18,7 @@ export const ceb: TranslationDict = {
   "common.dismissDialog": "Isira ang dialog",
   "common.moreActions": "Dugang nga aksyon",
   "common.closeMenu": "Isira ang menu",
+  "settings.languageSection": "LANGUAGE",
+  "settings.languageTitle": "Language",
+  "settings.languageSubtitle": "Pili og language sa app (offline ra)",
 };

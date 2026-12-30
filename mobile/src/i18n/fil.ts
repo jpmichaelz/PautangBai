@@ -18,4 +18,7 @@ export const fil: TranslationDict = {
   "common.dismissDialog": "Isara ang dialog",
   "common.moreActions": "Iba pang aksyon",
   "common.closeMenu": "Isara ang menu",
+  "settings.languageSection": "LANGUAGE",
+  "settings.languageTitle": "Language",
+  "settings.languageSubtitle": "Pumili ng language sa app (offline lang)",
 };

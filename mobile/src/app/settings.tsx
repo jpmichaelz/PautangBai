@@ -24,6 +24,7 @@ import { loanHelper } from "@/db-helpers/loans";
 import { paymentHelper } from "@/db-helpers/payments";
 import { useRouter, useFocusEffect } from "expo-router";
 import { useAuth } from "@/contexts/auth-context";
+import { LANGUAGE_OPTIONS, useLanguage } from "@/i18n";
 import { Frog } from "@/components/frog";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { syncStateHelper } from "@/services/sync/syncService";
@@ -63,6 +64,7 @@ export default function SettingsScreen() {
   const router = useRouter();
   const db = useSQLiteContext();
   const { user, isLoggedIn, isGuest, logout } = useAuth();
+  const { language, setLanguage, t } = useLanguage();
 
   const [stats, setStats] = useState({ borrowers: 0, loans: 0, payments: 0 });
   const [isSeeding, setIsSeeding] = useState(false);
@@ -598,6 +600,83 @@ export default function SettingsScreen() {
                     {stats.payments}
                   </Text>
                 </View>
+              </View>
+            </View>
+
+            {/* Section: Language */}
+            <View className="flex-row items-center gap-1.5 mt-2 mb-2 ml-1">
+              <View className="w-1.5 h-1.5 rounded-full bg-forest-900/40" />
+              <Text className="text-[11px] font-black text-forest-900/70 tracking-widest uppercase">
+                {t("settings.languageSection")}
+              </Text>
+            </View>
+
+            <View className="rounded-3xl bg-white border border-forest-900/10 p-4 shadow-xs mb-4">
+              <View className="flex-row items-center gap-3">
+                <View className="w-10 h-10 rounded-2xl bg-forest-900/10 items-center justify-center shrink-0">
+                  <Ionicons name="language-outline" size={20} color="#173D35" />
+                </View>
+                <View className="flex-1 min-w-0">
+                  <Text className="text-sm font-bold text-ink">
+                    {t("settings.languageTitle")}
+                  </Text>
+                  <Text className="text-xs text-slate mt-0.5">
+                    {t("settings.languageSubtitle")}
+                  </Text>
+                </View>
+              </View>
+
+              <View
+                className="flex-row gap-2 mt-3.5"
+                accessibilityRole="radiogroup"
+                accessibilityLabel={t("settings.languageTitle")}
+              >
+                {LANGUAGE_OPTIONS.map((opt) => {
+                  const isSelected = language === opt.code;
+                  return (
+                    <Pressable
+                      key={opt.code}
+                      onPress={() => {
+                        if (language === opt.code) return;
+                        void (async () => {
+                          await setLanguage(opt.code);
+                          triggerSaveFeedback();
+                        })();
+                      }}
+                      accessibilityRole="radio"
+                      accessibilityState={{
+                        checked: isSelected,
+                        selected: isSelected,
+                      }}
+                      accessibilityLabel={opt.label}
+                      className={`min-h-[44px] flex-1 min-w-0 px-1.5 py-2.5 rounded-xl border flex-row items-center justify-center gap-1.5 ${
+                        isSelected
+                          ? "bg-forest-900 border-forest-900"
+                          : "bg-slate-50 border-border"
+                      }`}
+                    >
+                      {isSelected && (
+                        <Ionicons
+                          name="checkmark-circle"
+                          size={14}
+                          color="#A8DCC5"
+                          style={{ flexShrink: 0 }}
+                        />
+                      )}
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.8}
+                        maxFontSizeMultiplier={1.2}
+                        className={`shrink text-xs font-bold ${
+                          isSelected ? "text-white" : "text-forest-900"
+                        }`}
+                      >
+                        {opt.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
             </View>
 
