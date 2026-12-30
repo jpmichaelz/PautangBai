@@ -19,6 +19,7 @@ import { type FrogMood } from "@/components/frog";
 import { FrogCheckBadge } from "@/components/frog-check-badge";
 import { AnimatedPressable } from "@/components/animated-pressable";
 import { triggerHaptic } from "@/utils/haptics";
+import { useLanguage } from "@/i18n";
 
 const EASE_OUT = Easing.out(Easing.cubic);
 
@@ -42,13 +43,14 @@ export function FeedbackModal({
   mood,
   title,
   message,
-  buttonText = "Continue",
+  buttonText,
   onClose,
   onPrimaryPress,
   primaryIcon,
   secondaryButtonText,
   onSecondaryPress,
 }: FeedbackModalProps) {
+  const { t } = useLanguage();
   const reducedMotion = useReducedMotion();
   const backdropOpacity = useSharedValue(0);
   const cardOpacity = useSharedValue(0);
@@ -116,6 +118,7 @@ export function FeedbackModal({
 
   if (!visible) return null;
 
+  const resolvedButtonText = buttonText ?? t("common.continue");
   const isSuccess = type === "success";
   const frogMood: FrogMood = mood || (isSuccess ? "celebrate" : "thinking");
 
@@ -130,7 +133,7 @@ export function FeedbackModal({
         style={StyleSheet.absoluteFill}
         onPress={onClose}
         accessibilityRole="button"
-        accessibilityLabel="Dismiss dialog"
+        accessibilityLabel={t("common.dismissDialog")}
       />
 
       <View style={styles.centerLayer} pointerEvents="box-none">
@@ -150,7 +153,7 @@ export function FeedbackModal({
                 containerStyle={styles.actionItem}
                 onPress={onPrimaryPress ?? onClose}
                 accessibilityRole="button"
-                accessibilityLabel={buttonText}
+                accessibilityLabel={resolvedButtonText}
               >
                 <View
                   style={[
@@ -161,7 +164,14 @@ export function FeedbackModal({
                   {primaryIcon && (
                     <Ionicons name={primaryIcon} size={20} color="#FFFFFF" />
                   )}
-                  <Text style={styles.buttonText}>{buttonText}</Text>
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                    style={styles.buttonText}
+                  >
+                    {resolvedButtonText}
+                  </Text>
                 </View>
               </AnimatedPressable>
 
@@ -272,6 +282,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#B83D3D",
   },
   buttonText: {
+    flexShrink: 1,
     color: "#FFFFFF",
     fontSize: 14.5,
     fontWeight: "800",

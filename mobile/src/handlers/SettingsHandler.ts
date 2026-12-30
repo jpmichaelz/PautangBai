@@ -10,6 +10,7 @@ import {
 } from "@/services/notifications/notificationService";
 import { syncStateHelper } from "@/services/sync/syncService";
 import type { LanguageCode } from "@/i18n/types";
+import { DEFAULT_LANGUAGE, isLanguageCode, t } from "@/i18n/core";
 
 export interface BackupPayload {
   borrowers: Record<string, any>[];
@@ -95,8 +96,8 @@ export function parseBackupJSON(rawInput: string): ParseBackupResult {
   if (!trimmed) {
     return {
       ok: false,
-      title: "Empty Input",
-      message: "Please paste your PautangBai JSON backup content.",
+      title: t("backup.parse.emptyTitle"),
+      message: t("backup.parse.emptyMessage"),
     };
   }
 
@@ -106,8 +107,8 @@ export function parseBackupJSON(rawInput: string): ParseBackupResult {
   } catch {
     return {
       ok: false,
-      title: "Invalid JSON",
-      message: "Could not parse the pasted text as JSON. Check for truncation.",
+      title: t("backup.parse.invalidJsonTitle"),
+      message: t("backup.parse.invalidJsonMessage"),
     };
   }
 
@@ -119,9 +120,8 @@ export function parseBackupJSON(rawInput: string): ParseBackupResult {
   ) {
     return {
       ok: false,
-      title: "Invalid Format",
-      message:
-        "The pasted text is not a valid PautangBai backup JSON structure.",
+      title: t("backup.parse.invalidFormatTitle"),
+      message: t("backup.parse.invalidFormatMessage"),
     };
   }
 
@@ -267,13 +267,11 @@ export async function clearLocalDatabase(db: SQLiteDatabase): Promise<void> {
 
 export const LANGUAGE_PREF_KEY = "pref_language";
 
-const VALID_LANGUAGES = new Set<string>(["en", "ceb", "fil"]);
-
 export async function getLanguagePreference(
   db: SQLiteDatabase,
 ): Promise<LanguageCode> {
   const raw = await syncStateHelper.get(db, LANGUAGE_PREF_KEY);
-  return raw && VALID_LANGUAGES.has(raw) ? (raw as LanguageCode) : "en";
+  return isLanguageCode(raw) ? raw : DEFAULT_LANGUAGE;
 }
 
 export async function saveLanguagePreference(

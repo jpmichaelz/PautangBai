@@ -26,6 +26,7 @@ import Svg, { Path } from "react-native-svg";
 import { getLocalDateString } from "@/services/date/dateUtils";
 import { FeedbackModal } from "@/components/feedback-modal";
 import { AnimatedPressable } from "@/components/animated-pressable";
+import { useLanguage } from "@/i18n";
 import { useLocalNotifications } from "@/services/notifications/useLocalNotifications";
 
 type BottomTabBarProps = Parameters<
@@ -195,6 +196,7 @@ function ImpeccableFloatingScoopedTabBar({
 }: BottomTabBarProps) {
   const router = useRouter();
   const db = useSQLiteContext();
+  const { t } = useLanguage();
   const [overdueCount, setOverdueCount] = useState(0);
   const [borrowerCount, setBorrowerCount] = useState(0);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -847,9 +849,9 @@ function ImpeccableFloatingScoopedTabBar({
           visible={isNoBorrowersModalOpen}
           type="error"
           mood="thinking"
-          title="Walay Mangungutang"
-          message="Wala pa kay narekord nga mangungutang. Ilista una ang imong mangungutang aron makahimo og bag-ong pautang."
-          buttonText="+ Dugang Mangungutang"
+          title={t("tabs.noBorrowers.title")}
+          message={t("tabs.noBorrowers.message")}
+          buttonText={t("tabs.noBorrowers.button")}
           onClose={() => {
             setIsNoBorrowersModalOpen(false);
             router.push({

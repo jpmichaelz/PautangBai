@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import * as Network from "expo-network";
 import { isNetworkStateOnline } from "@/hooks/use-network-state";
+import { useLanguage } from "@/i18n";
 
 type BannerState = "hidden" | "offline" | "back-online";
 
@@ -13,6 +14,7 @@ const ONLINE_TOAST_DURATION_MS = 3000;
 
 export function NetworkNotifications() {
   const insets = useSafeAreaInsets();
+  const { t } = useLanguage();
   const prevOnline = useRef<boolean | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [banner, setBanner] = useState<BannerState>("hidden");
@@ -79,6 +81,12 @@ export function NetworkNotifications() {
   if (banner === "hidden") return null;
 
   const isOfflineBanner = banner === "offline";
+  const bannerTitle = isOfflineBanner
+    ? t("network.offlineTitle")
+    : t("network.onlineTitle");
+  const bannerBody = isOfflineBanner
+    ? t("network.offlineBody")
+    : t("network.onlineBody");
 
   return (
     <Animated.View
@@ -92,12 +100,8 @@ export function NetworkNotifications() {
         onPress={dismiss}
         accessibilityRole="alert"
         accessibilityLiveRegion="polite"
-        accessibilityLabel={
-          isOfflineBanner
-            ? "No Internet Connection. Changes are saved locally and will sync later."
-            : "Back Online. Connection restored. Ready to sync."
-        }
-        accessibilityHint="Tap to dismiss"
+        accessibilityLabel={`${bannerTitle}. ${bannerBody}`}
+        accessibilityHint={t("network.tapToDismiss")}
         className={`w-full max-w-md flex-row items-center gap-3 px-4 py-3 rounded-2xl border shadow-md active:opacity-90 ${
           isOfflineBanner
             ? "bg-amber-50 border-amber-200"
@@ -122,16 +126,14 @@ export function NetworkNotifications() {
               isOfflineBanner ? "text-amber-900" : "text-emerald-900"
             }`}
           >
-            {isOfflineBanner ? "No Internet Connection" : "Back Online"}
+            {bannerTitle}
           </Text>
           <Text
             className={`text-[11px] font-medium mt-0.5 ${
               isOfflineBanner ? "text-amber-700" : "text-emerald-700"
             }`}
           >
-            {isOfflineBanner
-              ? "Changes are saved locally and will sync later."
-              : "Connection restored. Ready to sync."}
+            {bannerBody}
           </Text>
         </View>
       </Pressable>

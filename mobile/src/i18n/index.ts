@@ -7,11 +7,10 @@ export type {
 export {
   DEFAULT_LANGUAGE,
   LANGUAGE_OPTIONS,
-  LanguageProvider,
   getActiveLanguage,
   isLanguageCode,
   setActiveLanguage,
   t,
   translate,
-  useLanguage,
-} from "./language-context";
+} from "./core";
+export { LanguageProvider, useLanguage } from "./language-context";

@@ -16,6 +16,7 @@ import {
   addMonthsSafe,
   isValidDateString,
 } from "@/services/date/dateUtils";
+import { t } from "@/i18n";
 
 export type LoanDateMode = "today" | "yesterday" | "custom";
 export type DueDateDaysOption = "none" | "15" | "30" | "60" | "custom";
@@ -106,10 +107,9 @@ export function validateUtangInput(
       feedback: {
         type: "error",
         mood: "thinking",
-        title: "Kinsa ang Mangungutang?",
-        message:
-          "Palihug pagpili o pagdugang og mangungutang una ilista kining pautang.",
-        buttonText: "Pili og Mangungutang",
+        title: t("validation.loan.borrowerTitle"),
+        message: t("validation.loan.borrowerMessage"),
+        buttonText: t("validation.loan.borrowerButton"),
         field: "borrower",
       },
     };
@@ -121,10 +121,9 @@ export function validateUtangInput(
       feedback: {
         type: "error",
         mood: "thinking",
-        title: "Pila ang Pautang?",
-        message:
-          "Palihug ibutang ang insaktong kantidad sa pautang (pananglitan: ₱1,000 o ₱5,000).",
-        buttonText: "Tarunga ang Kantidad",
+        title: t("validation.loan.amountTitle"),
+        message: t("validation.loan.amountMessage"),
+        buttonText: t("validation.loan.amountButton"),
         field: "principal",
       },
     };
@@ -141,10 +140,9 @@ export function validateUtangInput(
         feedback: {
           type: "error",
           mood: "thinking",
-          title: "Sayop ang Petsa sa Utang",
-          message:
-            "Palihug gamita ang YYYY-MM-DD nga format (pananglitan: 2026-10-15).",
-          buttonText: "Tarunga ang Petsa",
+          title: t("validation.loan.loanDateTitle"),
+          message: t("validation.loan.loanDateMessage"),
+          buttonText: t("validation.loan.fixDateButton"),
           field: "loanDate",
         },
       };
@@ -165,10 +163,9 @@ export function validateUtangInput(
         feedback: {
           type: "error",
           mood: "thinking",
-          title: "Sayop ang Tingbayad (Due Date)",
-          message:
-            "Palihug gamita ang YYYY-MM-DD nga format (pananglitan: 2026-11-30).",
-          buttonText: "Tarunga ang Petsa",
+          title: t("validation.loan.dueDateTitle"),
+          message: t("validation.loan.dueDateMessage"),
+          buttonText: t("validation.loan.fixDateButton"),
           field: "dueDate",
         },
       };
@@ -179,9 +176,12 @@ export function validateUtangInput(
         feedback: {
           type: "error",
           mood: "thinking",
-          title: "Sayop ang Tingbayad (Due Date)",
-          message: `Ang tingbayad (${trimmedDue}) dili pwede mas sayo kaysa petsa sa utang (${loanDateStr}).`,
-          buttonText: "Tarunga ang Petsa",
+          title: t("validation.loan.dueDateTitle"),
+          message: t("validation.loan.dueBeforeLoanMessage", {
+            dueDate: trimmedDue,
+            loanDate: loanDateStr,
+          }),
+          buttonText: t("validation.loan.fixDateButton"),
           field: "dueDate",
         },
       };

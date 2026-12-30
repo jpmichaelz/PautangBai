@@ -1,6 +1,11 @@
 import type { Loan } from "@/types/database";
 import { formatPHP } from "@/services/interest/calculateInterest";
-import { parseLocalDate } from "@/services/date/dateUtils";
+import {
+  diffCalendarDays,
+  getLocalDateString,
+  parseLocalDate,
+} from "@/services/date/dateUtils";
+import { t, type TranslationKey } from "@/i18n";
 
 const SHORT_MONTHS = [
   "Jan",
@@ -37,7 +42,7 @@ export function formatShortDate(dateStr?: string | null): string {
 }
 
 export function formatReadableDate(dateStr?: string | null): string {
-  if (!dateStr) return "Open Ended";
+  if (!dateStr) return t("common.noDueDate");
   const d = parseLocalDate(dateStr);
   if (isNaN(d.getTime())) return dateStr;
   return `${SHORT_MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
@@ -47,17 +52,90 @@ export function formatInterestBadge(loan: Loan): string {
   const rate = loan.interest_rate || "0";
   switch (loan.interest_type) {
     case "percentage_monthly":
-      return `${rate}% / mo`;
+      return t("format.interestMonthly", { rate });
     case "percentage_weekly":
-      return `${rate}% / wk`;
+      return t("format.interestWeekly", { rate });
     case "percentage_daily":
-      return `${rate}% / day`;
+      return t("format.interestDaily", { rate });
     case "percentage_flat":
-      return `${rate}% flat`;
+      return t("format.interestFlat", { rate });
     case "fixed_amount":
-      return `+${formatPHP(loan.fixed_charge_minor)} fee`;
+      return t("format.interestFixed", {
+        amount: formatPHP(loan.fixed_charge_minor),
+      });
     case "none":
     default:
-      return "0% interest";
+      return t("format.interestNone");
   }
+}
+
+const BORROWER_TAG_KEYS = new Map<string, TranslationKey>([
+  ["Silingan", "format.tagNeighbor"],
+  ["Suki", "format.tagRegular"],
+  ["Kaila", "format.tagFriend"],
+  ["Pamilya", "format.tagFamily"],
+  ["Trabaho", "format.tagWork"],
+  ["Classmate", "format.tagClassmate"],
+]);
+
+export function formatBorrowerTag(tag: string): string {
+  const key = BORROWER_TAG_KEYS.get(tag);
+  return key ? t(key) : tag;
+}
+
+export function formatOverdueDays(
+  dueDateStr: string | null,
+  todayStr: string = getLocalDateString(),
+): string {
+  if (!dueDateStr) return t("format.overdue");
+  if (
+    isNaN(parseLocalDate(dueDateStr).getTime()) ||
+    isNaN(parseLocalDate(todayStr).getTime())
+  ) {
+    return t("format.overdue");
+  }
+  const diffDays = diffCalendarDays(dueDateStr, todayStr);
+  if (diffDays <= 0) return t("format.overdue");
+  return t("format.overdueDays", { days: diffDays });
+}
+
+export function formatDueStatus(
+  dueDateStr: string | null,
+  todayStr: string = getLocalDateString(),
+  variant: "short" | "full" = "short",
+): { text: string; tone: "overdue" | "due_today" | "upcoming" | "none" } {
+  if (!dueDateStr) {
+    return { text: t("common.noDueDate"), tone: "none" };
+  }
+  if (
+    isNaN(parseLocalDate(dueDateStr).getTime()) ||
+    isNaN(parseLocalDate(todayStr).getTime())
+  ) {
+    return { text: dueDateStr, tone: "none" };
+  }
+  const diffDays = diffCalendarDays(todayStr, dueDateStr);
+  if (diffDays < 0) {
+    const days = Math.abs(diffDays);
+    return {
+      text:
+        variant === "full"
+          ? t(days === 1 ? "format.overdueDayFull" : "format.overdueDaysFull", {
+              days,
+            })
+          : t("format.overdueDays", { days }),
+      tone: "overdue",
+    };
+  }
+  if (diffDays === 0) {
+    return { text: t("format.dueToday"), tone: "due_today" };
+  }
+  return {
+    text:
+      variant === "full"
+        ? t(diffDays === 1 ? "format.dueInDayFull" : "format.dueInDaysFull", {
+            days: diffDays,
+          })
+        : t("format.dueInDays", { days: diffDays }),
+    tone: "upcoming",
+  };
 }

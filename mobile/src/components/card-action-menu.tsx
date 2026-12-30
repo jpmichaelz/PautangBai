@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Colors } from "@/constants/theme";
+import { useLanguage } from "@/i18n";
 
 export interface CardActionMenuItem {
   key: string;
@@ -36,8 +37,11 @@ const ITEM_HEIGHT = 44;
 
 export function CardActionMenu({
   items,
-  accessibilityLabel = "More actions",
+  accessibilityLabel,
 }: CardActionMenuProps) {
+  const { t } = useLanguage();
+  const resolvedAccessibilityLabel =
+    accessibilityLabel ?? t("common.moreActions");
   const triggerRef = useRef<React.ComponentRef<typeof View>>(null);
   const [visible, setVisible] = useState(false);
   const [anchor, setAnchor] = useState<AnchorRect | null>(null);
@@ -87,7 +91,7 @@ export function CardActionMenu({
           hitSlop={4}
           className="w-10 h-10 rounded-full items-center justify-center active:bg-slate-100"
           accessibilityRole="button"
-          accessibilityLabel={accessibilityLabel}
+          accessibilityLabel={resolvedAccessibilityLabel}
         >
           <Ionicons
             name="ellipsis-vertical"
@@ -108,7 +112,7 @@ export function CardActionMenu({
             style={StyleSheet.absoluteFill}
             onPress={closeMenu}
             accessibilityRole="button"
-            accessibilityLabel="Close menu"
+            accessibilityLabel={t("common.closeMenu")}
           />
 
           <View

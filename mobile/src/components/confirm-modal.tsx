@@ -10,6 +10,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { Frog, type FrogMood } from "@/components/frog";
 import { AnimatedPressable } from "@/components/animated-pressable";
+import { useLanguage } from "@/i18n";
 
 export interface ConfirmModalProps {
   visible: boolean;
@@ -28,15 +29,19 @@ export function ConfirmModal({
   visible,
   title,
   message,
-  confirmText = "Delete",
-  cancelText = "Cancel",
+  confirmText,
+  cancelText,
   mood = "warning",
   confirmIcon = "trash-outline",
   loading = false,
   onCancel,
   onConfirm,
 }: ConfirmModalProps) {
+  const { t } = useLanguage();
   if (!visible) return null;
+
+  const resolvedConfirmText = confirmText ?? t("common.delete");
+  const resolvedCancelText = cancelText ?? t("common.cancel");
 
   const handleClose = () => {
     if (!loading) onCancel();
@@ -66,11 +71,18 @@ export function ConfirmModal({
               onPress={handleClose}
               disabled={loading}
               accessibilityRole="button"
-              accessibilityLabel={cancelText}
+              accessibilityLabel={resolvedCancelText}
               containerStyle={styles.buttonSlot}
             >
               <View style={styles.cancelButton}>
-                <Text style={styles.cancelText}>{cancelText}</Text>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                  style={styles.cancelText}
+                >
+                  {resolvedCancelText}
+                </Text>
               </View>
             </AnimatedPressable>
 
@@ -80,7 +92,8 @@ export function ConfirmModal({
               onPress={onConfirm}
               disabled={loading}
               accessibilityRole="button"
-              accessibilityLabel={confirmText}
+              accessibilityLabel={resolvedConfirmText}
+              accessibilityState={{ busy: loading, disabled: loading }}
               containerStyle={styles.buttonSlot}
             >
               <View
@@ -93,7 +106,14 @@ export function ConfirmModal({
                     {confirmIcon && (
                       <Ionicons name={confirmIcon} size={16} color="#FFFFFF" />
                     )}
-                    <Text style={styles.confirmText}>{confirmText}</Text>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
+                      style={styles.confirmText}
+                    >
+                      {resolvedConfirmText}
+                    </Text>
                   </>
                 )}
               </View>
@@ -179,6 +199,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   cancelText: {
+    flexShrink: 1,
     fontSize: 14,
     fontWeight: "800",
     color: "#173D35",
@@ -197,6 +218,7 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   confirmText: {
+    flexShrink: 1,
     fontSize: 14,
     fontWeight: "800",
     color: "#FFFFFF",
