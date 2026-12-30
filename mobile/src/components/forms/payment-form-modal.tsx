@@ -34,6 +34,7 @@ import { generateUUID } from "@/services/uuid";
 import { enforceImmersiveSystemBars } from "@/utils/system-bars";
 import { useShake } from "@/hooks/use-shake";
 import { AnimatedPressable } from "@/components/animated-pressable";
+import { useLanguage } from "@/i18n";
 
 interface PaymentFormModalProps {
   visible: boolean;
@@ -52,6 +53,7 @@ export function PaymentFormModal({
   onClose,
   onSuccess,
 }: PaymentFormModalProps) {
+  const { t } = useLanguage();
   const db = useSQLiteContext();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const amountInputRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -182,14 +184,16 @@ export function PaymentFormModal({
     if (!loan || isSubmitting) return;
 
     if (payAmountMinor <= 0) {
-      const msg = "Please enter the payment amount.";
+      const msg = t("paymentForm.errorAmountRequired");
       setFieldErrors((prev) => ({ ...prev, amount: msg }));
       focusInvalidField("amount", amountShake.triggerShake, amountInputRef, msg);
       return;
     }
 
     if (isOverpaid) {
-      const msg = `Amount cannot exceed balance (${formatPHP(balance.remainingBalanceMinor)}).`;
+      const msg = t("paymentForm.errorAmountExceeds", {
+        balance: formatPHP(balance.remainingBalanceMinor),
+      });
       focusInvalidField("amount", amountShake.triggerShake, amountInputRef, msg);
       return;
     }
@@ -201,7 +205,7 @@ export function PaymentFormModal({
     } else if (paymentDateMode === "custom") {
       const trimmed = customPaymentDate.trim();
       if (!isValidDateString(trimmed)) {
-        const msg = "Please use YYYY-MM-DD format (example: 2026-10-15).";
+        const msg = t("paymentForm.errorInvalidDate");
         setFieldErrors((prev) => ({ ...prev, customDate: msg }));
         focusInvalidField(
           "customDate",
@@ -215,7 +219,10 @@ export function PaymentFormModal({
     }
 
     if (loan.loan_date && paymentDateStr < loan.loan_date) {
-      const msg = `Payment date (${paymentDateStr}) cannot be earlier than loan date (${loan.loan_date}).`;
+      const msg = t("paymentForm.errorDateBeforeLoan", {
+        paymentDate: paymentDateStr,
+        loanDate: loan.loan_date,
+      });
       setFieldErrors((prev) => ({ ...prev, customDate: msg }));
       focusInvalidField(
         "customDate",
@@ -259,11 +266,12 @@ export function PaymentFormModal({
           visible: true,
           type: "success",
           mood: "celebrate",
-          title: "Impas Na! Fully Paid",
-          message: `${borrowerName || "Borrower"}'s loan is completely settled (${formatPHP(
-            payAmountMinor,
-          )} paid).`,
-          buttonText: "Awesome!",
+          title: t("paymentForm.fullyPaidTitle"),
+          message: t("paymentForm.fullyPaidMessage", {
+            name: borrowerName || t("paymentForm.defaultBorrower"),
+            amount: formatPHP(payAmountMinor),
+          }),
+          buttonText: t("paymentForm.fullyPaidButton"),
         });
       } else {
         resetForm();
@@ -272,8 +280,11 @@ export function PaymentFormModal({
         showFrogConfirmation({
           type: "success",
           mood: "payment",
-          title: "Payment Recorded!",
-          message: `${formatPHP(payAmountMinor)} paid · ${formatPHP(remainingAfter)} left`,
+          title: t("paymentForm.recordedTitle"),
+          message: t("paymentForm.recordedMessage", {
+            paid: formatPHP(payAmountMinor),
+            left: formatPHP(remainingAfter),
+          }),
           delayMs: Platform.OS === "ios" ? 320 : 180,
         });
       }
@@ -283,9 +294,9 @@ export function PaymentFormModal({
         visible: true,
         type: "error",
         mood: "thinking",
-        title: "Error",
-        message: "There was a problem saving this payment. Please try again.",
-        buttonText: "Try Again",
+        title: t("paymentForm.errorTitle"),
+        message: t("paymentForm.errorMessage"),
+        buttonText: t("paymentForm.tryAgain"),
       });
     } finally {
       setIsSubmitting(false);
@@ -320,19 +331,26 @@ export function PaymentFormModal({
               haptic="light"
               onPress={handleClose}
               hitSlop={12}
-              className="flex-row items-center gap-1.5 py-2 px-3 rounded-full bg-white/80 border border-border shadow-xs"
-              accessibilityLabel="Back"
+              className="flex-row items-center gap-1.5 py-2 px-3 rounded-full bg-white/80 border border-border shadow-xs shrink-0"
+              accessibilityLabel={t("common.back")}
               accessibilityRole="button"
             >
               <Ionicons name="arrow-back" size={18} color="#173D35" />
-              <Text className="text-xs font-extrabold text-forest-900">Back</Text>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}
+                className="text-xs font-extrabold text-forest-900"
+              >
+                {t("common.back")}
+              </Text>
             </AnimatedPressable>
 
             <Text
               numberOfLines={1}
               className="flex-1 text-center text-base font-black text-forest-900 tracking-tight"
             >
-              Record Payment
+              {t("paymentForm.title")}
             </Text>
 
             <View style={{ width: 64 }} />
@@ -359,7 +377,7 @@ export function PaymentFormModal({
                 size={88}
               />
               <Text className="text-xs font-medium text-slate-700 mt-2 text-center">
-                Record payment to deduct from remaining balance.
+                {t("paymentForm.subtitle")}
               </Text>
             </View>
 
@@ -376,7 +394,7 @@ export function PaymentFormModal({
                     numberOfLines={1}
                     className="text-base font-black text-forest-900 flex-1 min-w-0"
                   >
-                    {borrowerName || "Borrower"}
+                    {borrowerName || t("paymentForm.defaultBorrower")}
                   </Text>
                   <View
                     className="px-2.5 py-0.5 rounded-full shrink-0"
@@ -387,12 +405,15 @@ export function PaymentFormModal({
                     }}
                   >
                     <Text
+                      numberOfLines={1}
                       className="text-[11px] font-extrabold"
                       style={{
                         color: balance.isOverdue ? "#991B1B" : "#14532D",
                       }}
                     >
-                      {balance.isOverdue ? "Overdue" : "Active"}
+                      {balance.isOverdue
+                        ? t("paymentForm.statusOverdue")
+                        : t("paymentForm.statusActive")}
                     </Text>
                   </View>
                 </View>
@@ -409,7 +430,7 @@ export function PaymentFormModal({
                       color: balance.isOverdue ? "#6E4B4B" : "#4A6157",
                     }}
                   >
-                    Remaining Balance
+                    {t("paymentForm.remainingBalance")}
                   </Text>
                   <Text
                     numberOfLines={1}
@@ -433,7 +454,7 @@ export function PaymentFormModal({
               }}
             >
               <Text className="text-xs font-bold text-ink uppercase tracking-wider mb-2">
-                Payment Amount (₱) *
+                {t("paymentForm.amountLabel")}
               </Text>
               <Animated.View style={amountShake.animatedStyle}>
                 <View
@@ -476,7 +497,7 @@ export function PaymentFormModal({
                       }}
                       hitSlop={12}
                       accessibilityRole="button"
-                      accessibilityLabel="Clear payment amount"
+                      accessibilityLabel={t("paymentForm.clearAmountA11y")}
                     >
                       <Ionicons name="close-circle" size={20} color="#9CA3AF" />
                     </Pressable>
@@ -504,7 +525,9 @@ export function PaymentFormModal({
                   <View className="flex-row items-center gap-1 flex-1 min-w-0">
                     <Ionicons name="alert-circle" size={13} color="#B83D3D" />
                     <Text className="text-xs font-semibold text-danger flex-1">
-                      Amount cannot exceed balance ({formatPHP(balance.remainingBalanceMinor)})
+                      {t("paymentForm.errorAmountExceeds", {
+                        balance: formatPHP(balance.remainingBalanceMinor),
+                      })}
                     </Text>
                   </View>
                   <Pressable
@@ -521,15 +544,17 @@ export function PaymentFormModal({
                     }}
                     hitSlop={10}
                     accessibilityRole="button"
-                    accessibilityLabel="Cap payment to remaining balance"
+                    accessibilityLabel={t("paymentForm.capToMaxA11y")}
                     className="py-1 px-2.5 rounded-full bg-forest-900/10 active:bg-forest-900/20 flex-row items-center gap-1 shrink-0"
                   >
                     <Ionicons name="sparkles" size={12} color="#173D35" />
                     <Text
                       numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.78}
                       className="text-[11px] font-bold text-forest-900"
                     >
-                      Cap to Max
+                      {t("paymentForm.capToMax")}
                     </Text>
                   </Pressable>
                 </View>
@@ -539,12 +564,15 @@ export function PaymentFormModal({
               <View className="flex-row items-center gap-1.5 mb-3 ml-1">
                 {balance.remainingBalanceMinor - payAmountMinor === 0 ? (
                   <Text className="text-xs font-bold text-emerald-700">
-                    New Balance: ₱0.00 · Fully Paid
+                    {t("paymentForm.newBalanceFullyPaid")}
                   </Text>
                 ) : (
                   <Text className="text-xs font-semibold text-slate-600">
-                    New Balance:{" "}
-                    {formatPHP(balance.remainingBalanceMinor - payAmountMinor)}
+                    {t("paymentForm.newBalance", {
+                      amount: formatPHP(
+                        balance.remainingBalanceMinor - payAmountMinor,
+                      ),
+                    })}
                   </Text>
                 )}
               </View>
@@ -575,7 +603,9 @@ export function PaymentFormModal({
                   minimumFontScale={0.8}
                   className="shrink text-xs font-bold text-forest-900"
                 >
-                  Pay Full Balance ({formatPHP(balance.remainingBalanceMinor)})
+                  {t("paymentForm.payFullBalance", {
+                    amount: formatPHP(balance.remainingBalanceMinor),
+                  })}
                 </Text>
               </AnimatedPressable>
             )}
@@ -587,7 +617,7 @@ export function PaymentFormModal({
               }}
             >
               <Text className="text-xs font-bold text-ink uppercase tracking-wider mb-2">
-                Payment Date
+                {t("paymentForm.dateLabel")}
               </Text>
               <Animated.View
                 style={
@@ -598,15 +628,27 @@ export function PaymentFormModal({
               >
                 <View className="flex-row gap-2 mb-2">
                   {[
-                    { key: "today", label: "Today", icon: "calendar" },
-                    { key: "yesterday", label: "Yesterday", icon: "time-outline" },
-                    { key: "custom", label: "Pick Date", icon: "calendar-outline" },
+                    {
+                      key: "today",
+                      label: t("paymentForm.dateToday"),
+                      icon: "calendar",
+                    },
+                    {
+                      key: "yesterday",
+                      label: t("paymentForm.dateYesterday"),
+                      icon: "time-outline",
+                    },
+                    {
+                      key: "custom",
+                      label: t("paymentForm.dateCustomize"),
+                      icon: "calendar-outline",
+                    },
                   ].map((opt) => (
                     <AnimatedPressable
                       key={opt.key}
                       variant="chip"
                       containerClassName="flex-1"
-                      className={`min-h-[40px] py-2.5 px-1.5 rounded-xl border flex-row items-center justify-center gap-1 ${
+                      className={`min-h-[40px] py-2.5 px-1 rounded-xl border flex-row items-center justify-center gap-1 ${
                         paymentDateMode === opt.key
                           ? fieldErrors.customDate && opt.key !== "custom"
                             ? "bg-danger border-danger"
@@ -628,11 +670,12 @@ export function PaymentFormModal({
                         name={opt.icon as any}
                         size={14}
                         color={paymentDateMode === opt.key ? "#FFFFFF" : "#66716D"}
+                        style={{ flexShrink: 0 }}
                       />
                       <Text
                         numberOfLines={1}
                         adjustsFontSizeToFit
-                        minimumFontScale={0.78}
+                        minimumFontScale={0.68}
                         className={`shrink text-xs font-bold ${
                           paymentDateMode === opt.key ? "text-white" : "text-ink"
                         }`}
@@ -660,7 +703,7 @@ export function PaymentFormModal({
                   <Animated.View style={customDateShake.animatedStyle}>
                     <TextInput
                       ref={customDateInputRef}
-                      placeholder="YYYY-MM-DD (e.g. 2026-10-15)"
+                      placeholder={t("paymentForm.datePlaceholder")}
                       placeholderTextColor="#9CA3AF"
                       value={customPaymentDate}
                       onChangeText={(text) => {
@@ -693,7 +736,7 @@ export function PaymentFormModal({
                     </View>
                   ) : (
                     <Text className="text-[11px] text-slate-500 mt-1">
-                      Format: YYYY-MM-DD (Year-Month-Day)
+                      {t("paymentForm.dateFormatHint")}
                     </Text>
                   )}
                 </View>
@@ -702,7 +745,7 @@ export function PaymentFormModal({
 
             {/* Payment Method */}
             <Text className="text-xs font-bold text-ink uppercase tracking-wider mb-2">
-              Payment Method
+              {t("paymentForm.methodLabel")}
             </Text>
             <View className="flex-row gap-2 mb-3">
               {[
@@ -743,10 +786,10 @@ export function PaymentFormModal({
             {(paymentMethod === "GCash" || paymentMethod === "Bank") && (
               <View className="mb-3">
                 <Text className="text-xs font-bold text-ink uppercase tracking-wider mb-1.5">
-                  Reference Number (Optional)
+                  {t("paymentForm.referenceLabel")}
                 </Text>
                 <TextInput
-                  placeholder="e.g. Ref # or last 4 digits"
+                  placeholder={t("paymentForm.referencePlaceholder")}
                   placeholderTextColor="#9CA3AF"
                   value={paymentReference}
                   onChangeText={setPaymentReference}
@@ -757,10 +800,10 @@ export function PaymentFormModal({
 
             {/* Notes */}
             <Text className="text-xs font-bold text-ink uppercase tracking-wider mb-2">
-              Notes (Optional)
+              {t("paymentForm.notesLabel")}
             </Text>
             <TextInput
-              placeholder="e.g. Paid in cash at store"
+              placeholder={t("paymentForm.notesPlaceholder")}
               placeholderTextColor="#9CA3AF"
               value={paymentNotes}
               onChangeText={setPaymentNotes}
@@ -793,12 +836,14 @@ export function PaymentFormModal({
                 }`}
               >
                 {isSubmitting
-                  ? "Saving..."
+                  ? t("paymentForm.submitSaving")
                   : isOverpaid
-                  ? "Amount Exceeds Balance"
+                  ? t("paymentForm.submitExceeds")
                   : payAmountMinor > 0
-                  ? `Save Payment — ${formatPHP(payAmountMinor)}`
-                  : "Save Payment"}
+                  ? t("paymentForm.submitSaveAmount", {
+                      amount: formatPHP(payAmountMinor),
+                    })
+                  : t("paymentForm.submitSave")}
               </Text>
             </AnimatedPressable>
           </View>
@@ -816,7 +861,9 @@ export function PaymentFormModal({
               message={feedback.message}
               buttonText={
                 feedback.buttonText ||
-                (feedback.type === "success" ? "Done" : "Try Again")
+                (feedback.type === "success"
+                  ? t("paymentForm.done")
+                  : t("paymentForm.tryAgain"))
               }
               onClose={handleFeedbackClose}
             />

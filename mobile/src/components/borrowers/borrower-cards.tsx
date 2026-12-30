@@ -4,8 +4,13 @@ import { Ionicons } from "@expo/vector-icons";
 import type { Borrower, Loan, Payment } from "@/types/database";
 import { formatPHP } from "@/services/interest/calculateInterest";
 import type { calculateLoanBalance } from "@/services/balance/calculateBalance";
-import { getLocalDateString, parseLocalDate } from "@/services/date/dateUtils";
-import { formatShortDate, formatInterestBadge } from "@/utils/formatters";
+import { parseLocalDate } from "@/services/date/dateUtils";
+import {
+  formatShortDate,
+  formatInterestBadge,
+  formatDueStatus,
+} from "@/utils/formatters";
+import { useLanguage } from "@/i18n";
 import {
   CardActionMenu,
   type CardActionMenuItem,
@@ -30,25 +35,6 @@ export type BorrowerOnlyDirectoryItem = {
 };
 
 export type DirectoryItem = LoanDirectoryItem | BorrowerOnlyDirectoryItem;
-
-type DueTone = "overdue" | "due_today" | "upcoming" | "none";
-
-function getDueStatus(dueDateStr: string | null): {
-  text: string;
-  tone: DueTone;
-} {
-  if (!dueDateStr) return { text: "No due date", tone: "none" };
-  const today = parseLocalDate(getLocalDateString()).getTime();
-  const due = parseLocalDate(dueDateStr).getTime();
-  const diffDays = Math.round((due - today) / (1000 * 60 * 60 * 24));
-  if (diffDays < 0) {
-    return { text: `${Math.abs(diffDays)}d overdue`, tone: "overdue" };
-  }
-  if (diffDays === 0) {
-    return { text: "Due today", tone: "due_today" };
-  }
-  return { text: `Due in ${diffDays}d`, tone: "upcoming" };
-}
 
 function getLastPaymentDate(payments: Payment[]): string | null {
   let latestDate: string | null = null;
@@ -77,6 +63,7 @@ export const BorrowerOnlyCard = memo(function BorrowerOnlyCard({
   onDelete: (borrower: Borrower) => void;
   onCreateLoan: (borrower: Borrower) => void;
 }) {
+  const { t } = useLanguage();
   const { borrower } = item;
   const metaParts = [borrower.phone, borrower.address].filter(Boolean);
 
@@ -84,32 +71,34 @@ export const BorrowerOnlyCard = memo(function BorrowerOnlyCard({
     () => [
       {
         key: "details",
-        label: "View Full Details",
+        label: t("borrowerCard.viewFullDetails"),
         icon: "person-outline",
         onPress: () => onOpenDetail(borrower),
       },
       {
         key: "edit",
-        label: "Edit Borrower",
+        label: t("borrowerCard.editBorrower"),
         icon: "create-outline",
         onPress: () => onEdit(borrower),
       },
       {
         key: "delete",
-        label: "Delete",
+        label: t("common.delete"),
         icon: "trash-outline",
         destructive: true,
         onPress: () => onDelete(borrower),
       },
     ],
-    [borrower, onOpenDetail, onEdit, onDelete],
+    [borrower, onOpenDetail, onEdit, onDelete, t],
   );
 
   return (
     <Pressable
       onPress={() => onOpenDetail(borrower)}
       accessibilityRole="button"
-      accessibilityLabel={`View borrower details for ${borrower.name}`}
+      accessibilityLabel={t("borrowerCard.viewBorrowerA11y", {
+        name: borrower.name,
+      })}
       style={[cardStyles.cardShadow, { borderColor: "#95CCA7" }]}
       className="rounded-2xl bg-white border overflow-hidden active:opacity-95"
     >
@@ -128,13 +117,15 @@ export const BorrowerOnlyCard = memo(function BorrowerOnlyCard({
             >
               {metaParts.length > 0
                 ? metaParts.join(" · ")
-                : "Registered borrower"}
+                : t("borrowerCard.registeredBorrower")}
             </Text>
           </View>
 
           <CardActionMenu
             items={menuItems}
-            accessibilityLabel={`More actions for ${borrower.name}`}
+            accessibilityLabel={t("borrowerCard.moreActionsA11y", {
+              name: borrower.name,
+            })}
           />
         </View>
 
@@ -148,8 +139,13 @@ export const BorrowerOnlyCard = memo(function BorrowerOnlyCard({
               size={12}
               color={Colors.light.primaryDark}
             />
-            <Text className="text-[11px] font-bold text-forest-900">
-              No loan yet
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+              className="text-[11px] font-bold text-forest-900"
+            >
+              {t("borrowerCard.noLoanYet")}
             </Text>
           </View>
         </View>
@@ -169,15 +165,22 @@ export const BorrowerOnlyCard = memo(function BorrowerOnlyCard({
             onCreateLoan(borrower);
           }}
           accessibilityRole="button"
-          accessibilityLabel={`Create loan for ${borrower.name}`}
+          accessibilityLabel={t("borrowerCard.createLoanA11y", {
+            name: borrower.name,
+          })}
         >
           <Ionicons
             name="add-circle-outline"
             size={18}
             color={Colors.light.card}
           />
-          <Text className="text-white text-sm font-extrabold tracking-wide">
-            Create Loan
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+            className="text-white text-sm font-extrabold tracking-wide"
+          >
+            {t("borrowerCard.createLoan")}
           </Text>
         </Pressable>
       </View>
@@ -200,6 +203,7 @@ export const LoanCard = memo(function LoanCard({
   onDeleteLoan: (loan: Loan, borrowerName: string) => void;
   onOpenPay: (loan: Loan) => void;
 }) {
+  const { t } = useLanguage();
   const { loan, borrower, balance, payments } = item;
   const isPaid = balance.isPaid;
   const percentPaid =
@@ -209,10 +213,10 @@ export const LoanCard = memo(function LoanCard({
           Math.round((balance.totalPaidMinor / balance.totalOwedMinor) * 100),
         )
       : 100;
-  const dueInfo = getDueStatus(loan.due_date);
+  const dueInfo = formatDueStatus(loan.due_date);
   const isDueToday = !isPaid && dueInfo.tone === "due_today";
   const isOverdue = !isPaid && balance.isOverdue;
-  const borrowerName = borrower?.name || "Unknown Borrower";
+  const borrowerName = borrower?.name || t("common.unknownBorrower");
   const interestBadge = formatInterestBadge(loan);
   const lastPaymentDate = useMemo(
     () => getLastPaymentDate(payments),
@@ -222,13 +226,18 @@ export const LoanCard = memo(function LoanCard({
   const loanNote = loan.notes?.trim() || "";
 
   const paymentSummaryText = useMemo(() => {
-    if (paymentCount === 0) return "No payments yet";
+    if (paymentCount === 0) return t("borrowerCard.noPaymentsYet");
     const countLabel =
-      paymentCount === 1 ? "1 payment" : `${paymentCount} payments`;
+      paymentCount === 1
+        ? t("borrowerCard.paymentCountOne")
+        : t("borrowerCard.paymentCountMany", { count: paymentCount });
     return lastPaymentDate
-      ? `${countLabel} · Last ${formatShortDate(lastPaymentDate)}`
+      ? t("borrowerCard.lastPaymentSummary", {
+          countLabel,
+          date: formatShortDate(lastPaymentDate),
+        })
       : countLabel;
-  }, [paymentCount, lastPaymentDate]);
+  }, [paymentCount, lastPaymentDate, t]);
 
   const cardTheme = useMemo(() => {
     if (isPaid) {
@@ -239,8 +248,10 @@ export const LoanCard = memo(function LoanCard({
         pillIcon: "checkmark-circle" as const,
         pillIconColor: Colors.light.success,
         pillLabel: lastPaymentDate
-          ? `Settled · ${formatShortDate(lastPaymentDate)}`
-          : "Settled",
+          ? t("borrowerCard.settledWithDate", {
+              date: formatShortDate(lastPaymentDate),
+            })
+          : t("borrowerCard.settled"),
         bandBg: "#F3FAF6",
         bandBorder: "#D7ECE0",
         bandMuted: "#476054",
@@ -295,7 +306,7 @@ export const LoanCard = memo(function LoanCard({
       amountColor: Colors.light.primaryDark,
       percentColor: Colors.light.primary,
     };
-  }, [isPaid, isOverdue, isDueToday, dueInfo.text, lastPaymentDate]);
+  }, [isPaid, isOverdue, isDueToday, dueInfo.text, lastPaymentDate, t]);
 
   const menuItems = useMemo<CardActionMenuItem[]>(
     () => [
@@ -303,13 +314,13 @@ export const LoanCard = memo(function LoanCard({
         ? [
             {
               key: "details",
-              label: "View Full Details",
+              label: t("borrowerCard.viewFullDetails"),
               icon: "person-outline" as const,
               onPress: () => onOpenBorrowerDetail(borrower),
             },
             {
               key: "edit",
-              label: "Edit Borrower",
+              label: t("borrowerCard.editBorrower"),
               icon: "create-outline" as const,
               onPress: () => onEditBorrower(borrower),
             },
@@ -317,7 +328,7 @@ export const LoanCard = memo(function LoanCard({
         : []),
       {
         key: "delete",
-        label: "Delete Loan",
+        label: t("borrowerCard.deleteLoan"),
         icon: "trash-outline",
         destructive: true,
         onPress: () => onDeleteLoan(loan, borrowerName),
@@ -330,6 +341,7 @@ export const LoanCard = memo(function LoanCard({
       onOpenBorrowerDetail,
       onEditBorrower,
       onDeleteLoan,
+      t,
     ],
   );
 
@@ -337,7 +349,9 @@ export const LoanCard = memo(function LoanCard({
     <Pressable
       onPress={() => onOpenDetail(loan)}
       accessibilityRole="button"
-      accessibilityLabel={`View loan details for ${borrowerName}`}
+      accessibilityLabel={t("borrowerCard.viewLoanA11y", {
+        name: borrowerName,
+      })}
       style={[cardStyles.cardShadow, { borderColor: cardTheme.border }]}
       className="rounded-2xl bg-white border overflow-hidden active:opacity-95"
     >
@@ -356,20 +370,28 @@ export const LoanCard = memo(function LoanCard({
               numberOfLines={1}
               className="text-xs text-slate font-medium mt-0.5"
             >
-              Lent {formatShortDate(loan.loan_date)}
-              {loan.due_date ? ` · Due ${formatShortDate(loan.due_date)}` : ""}
+              {t("borrowerCard.lentDate", {
+                date: formatShortDate(loan.loan_date),
+              })}
+              {loan.due_date
+                ? ` · ${t("borrowerCard.dueDate", {
+                    date: formatShortDate(loan.due_date),
+                  })}`
+                : ""}
             </Text>
           </View>
 
           <CardActionMenu
             items={menuItems}
-            accessibilityLabel={`More actions for ${borrowerName}`}
+            accessibilityLabel={t("borrowerCard.moreActionsA11y", {
+              name: borrowerName,
+            })}
           />
         </View>
 
         <View className="flex-row items-center justify-between gap-2">
           <View
-            className="px-2.5 py-1 rounded-full flex-row items-center gap-1.5 shrink-0"
+            className="px-2.5 py-1 rounded-full flex-row items-center gap-1.5 shrink-0 max-w-[65%]"
             style={{ backgroundColor: cardTheme.pillBg }}
           >
             <Ionicons
@@ -378,6 +400,9 @@ export const LoanCard = memo(function LoanCard({
               color={cardTheme.pillIconColor}
             />
             <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
               className="text-[11px] font-extrabold"
               style={{ color: cardTheme.pillText }}
             >
@@ -424,10 +449,15 @@ export const LoanCard = memo(function LoanCard({
           <View className="flex-1 min-w-0">
             <Text
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.82}
               className="text-xs font-semibold"
               style={{ color: cardTheme.bandMuted }}
             >
-              {isPaid ? "Total Paid" : "Remaining Balance"} ·{" "}
+              {isPaid
+                ? t("borrowerCard.totalPaid")
+                : t("borrowerCard.remainingBalance")}{" "}
+              ·{" "}
               <Text className="font-bold text-forest-900">{interestBadge}</Text>
             </Text>
             <Text
@@ -452,16 +482,31 @@ export const LoanCard = memo(function LoanCard({
               style={cardStyles.paidStampBox}
               className="shrink-0"
             >
-              <Text style={cardStyles.paidStampTitle}>PAID</Text>
-              <Text style={cardStyles.paidStampSub}>FULLY SETTLED</Text>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                style={cardStyles.paidStampTitle}
+              >
+                {t("borrowerCard.paidStampTitle")}
+              </Text>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+                style={cardStyles.paidStampSub}
+              >
+                {t("borrowerCard.paidStampSub")}
+              </Text>
             </View>
           ) : (
             <View className="items-end shrink-0">
               <Text
+                numberOfLines={1}
                 className="text-[11px] font-semibold"
                 style={{ color: cardTheme.bandMuted }}
               >
-                Total Owed
+                {t("borrowerCard.totalOwed")}
               </Text>
               <Text
                 style={{ fontVariant: ["tabular-nums"] }}
@@ -478,18 +523,22 @@ export const LoanCard = memo(function LoanCard({
           <View className="flex-row items-center justify-between gap-2">
             <Text
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.82}
               style={{
                 fontVariant: ["tabular-nums"],
                 color: cardTheme.bandMuted,
               }}
               className="text-xs font-medium"
             >
-              Principal{" "}
+              {t("borrowerCard.principal")}{" "}
               <Text className="font-bold text-ink">
                 {formatPHP(balance.principalMinor)}
               </Text>
               {"  +  "}
-              {loan.interest_type === "fixed_amount" ? "Fee " : "Interest "}
+              {loan.interest_type === "fixed_amount"
+                ? `${t("borrowerCard.fee")} `
+                : `${t("borrowerCard.interest")} `}
               <Text className="font-bold text-ink">
                 {formatPHP(balance.interestMinor)}
               </Text>
@@ -511,27 +560,29 @@ export const LoanCard = memo(function LoanCard({
                 style={{ width: `${percentPaid}%` }}
               />
             </View>
-            <View className="flex-row justify-between items-center">
+            <View className="flex-row justify-between items-center gap-2">
               <Text
+                numberOfLines={1}
                 style={{
                   fontVariant: ["tabular-nums"],
                   color: cardTheme.bandMuted,
                 }}
-                className="text-xs font-medium"
+                className="text-xs font-medium flex-1"
               >
-                Paid{" "}
+                {t("borrowerCard.paid")}{" "}
                 <Text className="font-bold text-ink">
                   {formatPHP(balance.totalPaidMinor)}
                 </Text>
               </Text>
               <Text
+                numberOfLines={1}
                 style={{
                   fontVariant: ["tabular-nums"],
                   color: cardTheme.percentColor,
                 }}
-                className="text-xs font-extrabold"
+                className="text-xs font-extrabold shrink-0"
               >
-                {percentPaid}% paid
+                {t("borrowerCard.percentPaid", { percent: percentPaid })}
               </Text>
             </View>
           </View>
@@ -546,11 +597,18 @@ export const LoanCard = memo(function LoanCard({
               onOpenPay(loan);
             }}
             accessibilityRole="button"
-            accessibilityLabel={`Record payment for ${borrowerName}`}
+            accessibilityLabel={t("borrowerCard.recordPaymentA11y", {
+              name: borrowerName,
+            })}
           >
             <Ionicons name="cash-outline" size={18} color={Colors.light.card} />
-            <Text className="text-sm font-extrabold text-white tracking-wide">
-              Record Payment
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+              className="text-sm font-extrabold text-white tracking-wide"
+            >
+              {t("borrowerCard.recordPayment")}
             </Text>
           </Pressable>
         )}

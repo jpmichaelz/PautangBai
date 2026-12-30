@@ -35,6 +35,8 @@ import { generateUUID } from "@/services/uuid";
 import { enforceImmersiveSystemBars } from "@/utils/system-bars";
 import { useShake } from "@/hooks/use-shake";
 import { AnimatedPressable } from "@/components/animated-pressable";
+import { useLanguage } from "@/i18n";
+import { formatBorrowerTag } from "@/utils/formatters";
 
 interface BorrowerFormModalProps {
   visible: boolean;
@@ -65,6 +67,7 @@ export function BorrowerFormModal({
   editingBorrower,
   onDelete,
 }: BorrowerFormModalProps) {
+  const { t } = useLanguage();
   const db = useSQLiteContext();
   const isEditing = Boolean(editingBorrower);
 
@@ -209,7 +212,7 @@ export function BorrowerFormModal({
     if (isSubmitting) return;
 
     if (!name.trim()) {
-      const msg = "Palihug ibutang ang kompletong ngalan sa mangungutang.";
+      const msg = t("borrowerForm.errorNameRequired");
       setFieldErrors((prev) => ({ ...prev, name: msg }));
       focusInvalidField("name", nameShake.triggerShake, nameInputRef, msg);
       return;
@@ -219,8 +222,7 @@ export function BorrowerFormModal({
     if (trimmedPhone) {
       const digitsOnly = trimmedPhone.replace(/[^0-9]/g, "");
       if (digitsOnly.length < 10 || digitsOnly.length > 12) {
-        const msg =
-          "Ibutang ang insaktong 10–12 digit number (e.g. 09171234567).";
+        const msg = t("borrowerForm.errorPhoneInvalid");
         setFieldErrors((prev) => ({ ...prev, phone: msg }));
         focusInvalidField("phone", phoneShake.triggerShake, phoneInputRef, msg);
         return;
@@ -258,8 +260,10 @@ export function BorrowerFormModal({
         showFrogConfirmation({
           type: "success",
           mood: "happy",
-          title: "Borrower Updated!",
-          message: `${updatedBorrower.name}'s profile has been updated.`,
+          title: t("borrowerForm.updatedTitle"),
+          message: t("borrowerForm.updatedMessage", {
+            name: updatedBorrower.name,
+          }),
           delayMs: Platform.OS === "ios" ? 320 : 180,
         });
       } else {
@@ -280,9 +284,11 @@ export function BorrowerFormModal({
             visible: true,
             type: "success",
             mood: "celebrate",
-            title: "Borrower Added!",
-            message: `${savedBorrower.name} is ready in your list.`,
-            buttonText: "Done",
+            title: t("borrowerForm.addedTitle"),
+            message: t("borrowerForm.addedMessage", {
+              name: savedBorrower.name,
+            }),
+            buttonText: t("borrowerForm.done"),
             savedBorrower,
           });
         } else {
@@ -292,8 +298,10 @@ export function BorrowerFormModal({
           showFrogConfirmation({
             type: "success",
             mood: "celebrate",
-            title: "Borrower Added!",
-            message: `${savedBorrower.name} is ready in your list.`,
+            title: t("borrowerForm.addedTitle"),
+            message: t("borrowerForm.addedMessage", {
+              name: savedBorrower.name,
+            }),
             delayMs: Platform.OS === "ios" ? 320 : 180,
           });
         }
@@ -304,9 +312,9 @@ export function BorrowerFormModal({
         visible: true,
         type: "error",
         mood: "thinking",
-        title: "Failed to Save",
-        message: "Unable to save borrower right now. Please try again.",
-        buttonText: "Suwayi Pag-usab",
+        title: t("borrowerForm.saveFailedTitle"),
+        message: t("borrowerForm.saveFailedMessage"),
+        buttonText: t("borrowerForm.tryAgain"),
       });
     } finally {
       setIsSubmitting(false);
@@ -339,9 +347,17 @@ export function BorrowerFormModal({
           visible: true,
           type: "error",
           mood: "thinking",
-          title: "Dili Pwede Papason",
-          message: `${editingBorrower.name} aduna pay ${activeUnpaidCount} nabilin nga utang. Palihug impasa una ang utang una papasa kining mangungutang.`,
-          buttonText: "Nakasabot Ko",
+          title: t("borrowerForm.cannotDeleteTitle"),
+          message: t(
+            activeUnpaidCount === 1
+              ? "borrowerForm.cannotDeleteMessageOne"
+              : "borrowerForm.cannotDeleteMessageMany",
+            {
+              name: editingBorrower.name,
+              count: activeUnpaidCount,
+            },
+          ),
+          buttonText: t("borrowerForm.cannotDeleteButton"),
         });
         return;
       }
@@ -389,12 +405,17 @@ export function BorrowerFormModal({
               onPress={handleClose}
               hitSlop={12}
               className="flex-row items-center gap-1.5 py-2 px-3 rounded-full bg-white/80 border border-border shadow-xs"
-              accessibilityLabel="Back"
+              accessibilityLabel={t("common.back")}
               accessibilityRole="button"
             >
               <Ionicons name="arrow-back" size={18} color="#173D35" />
-              <Text className="text-xs font-extrabold text-forest-900">
-                Back
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}
+                className="text-xs font-extrabold text-forest-900"
+              >
+                {t("common.back")}
               </Text>
             </AnimatedPressable>
           </View>
@@ -411,12 +432,14 @@ export function BorrowerFormModal({
             <View className="items-center mb-6">
               <Frog mood="borrower" size={130} />
               <Text className="text-2xl font-black text-forest-900 mt-3 text-center tracking-tight">
-                {isEditing ? "Edit Borrower Profile" : "Kinsa ang mangutang?"}
+                {isEditing
+                  ? t("borrowerForm.editTitle")
+                  : t("borrowerForm.addTitle")}
               </Text>
               <Text className="text-sm font-medium text-slate-700 mt-1 text-center max-w-[280px]">
                 {isEditing
-                  ? "Update name, contact details, or category tag."
-                  : "Ilista ang ngalan ug kontak aron sayon masundan ang pautang."}
+                  ? t("borrowerForm.editSubtitle")
+                  : t("borrowerForm.addSubtitle")}
               </Text>
             </View>
 
@@ -428,7 +451,8 @@ export function BorrowerFormModal({
               }}
             >
               <Text className="text-xs font-bold text-ink uppercase tracking-wider mb-2">
-                Full Name <Text className="text-rose-600">*</Text>
+                {t("borrowerForm.nameLabel")}{" "}
+                <Text className="text-rose-600">*</Text>
               </Text>
               <Animated.View style={nameShake.animatedStyle}>
                 <View
@@ -445,7 +469,7 @@ export function BorrowerFormModal({
                   />
                   <TextInput
                     ref={nameInputRef}
-                    placeholder="e.g. Maria Santos"
+                    placeholder={t("borrowerForm.namePlaceholder")}
                     placeholderTextColor="#9CA3AF"
                     value={name}
                     onChangeText={(text) => {
@@ -470,7 +494,7 @@ export function BorrowerFormModal({
                       }}
                       hitSlop={12}
                       accessibilityRole="button"
-                      accessibilityLabel="Clear full name"
+                      accessibilityLabel={t("borrowerForm.clearNameA11y")}
                     >
                       <Ionicons name="close-circle" size={18} color="#9CA3AF" />
                     </Pressable>
@@ -500,10 +524,10 @@ export function BorrowerFormModal({
             >
               <View className="flex-row items-center justify-between mb-2">
                 <Text className="text-xs font-bold text-ink uppercase tracking-wider">
-                  Phone Number
+                  {t("borrowerForm.phoneLabel")}
                 </Text>
                 <Text className="text-[11px] font-semibold text-slate/70">
-                  Optional
+                  {t("common.optional")}
                 </Text>
               </View>
               <Animated.View style={phoneShake.animatedStyle}>
@@ -521,7 +545,7 @@ export function BorrowerFormModal({
                   />
                   <TextInput
                     ref={phoneInputRef}
-                    placeholder="e.g. 09171234567 (optional)"
+                    placeholder={t("borrowerForm.phonePlaceholder")}
                     placeholderTextColor="#9CA3AF"
                     value={phone}
                     onChangeText={(text) => {
@@ -551,7 +575,7 @@ export function BorrowerFormModal({
                       }}
                       hitSlop={12}
                       accessibilityRole="button"
-                      accessibilityLabel="Clear phone number"
+                      accessibilityLabel={t("borrowerForm.clearPhoneA11y")}
                     >
                       <Ionicons name="close-circle" size={18} color="#9CA3AF" />
                     </Pressable>
@@ -576,10 +600,10 @@ export function BorrowerFormModal({
             <View className="mb-4">
               <View className="flex-row items-center justify-between mb-2">
                 <Text className="text-xs font-bold text-ink uppercase tracking-wider">
-                  Category / Tag
+                  {t("borrowerForm.tagLabel")}
                 </Text>
                 <Text className="text-[11px] font-semibold text-slate/70">
-                  Optional
+                  {t("common.optional")}
                 </Text>
               </View>
               <View className="flex-row flex-wrap justify-between gap-y-2.5">
@@ -606,7 +630,7 @@ export function BorrowerFormModal({
                       <Text
                         numberOfLines={1}
                         adjustsFontSizeToFit
-                        minimumFontScale={0.75}
+                        minimumFontScale={0.68}
                         style={[
                           styles.tagText,
                           isSelected
@@ -614,7 +638,7 @@ export function BorrowerFormModal({
                             : styles.tagTextUnselected,
                         ]}
                       >
-                        {label}
+                        {formatBorrowerTag(label)}
                       </Text>
                     </AnimatedPressable>
                   );
@@ -630,7 +654,7 @@ export function BorrowerFormModal({
               >
                 <Ionicons name="add-circle-outline" size={18} color="#287A63" />
                 <Text className="text-xs font-extrabold text-forest-900">
-                  Add address or note (optional)
+                  {t("borrowerForm.addMoreDetails")}
                 </Text>
               </Pressable>
             ) : (
@@ -639,13 +663,15 @@ export function BorrowerFormModal({
                 <View className="mb-4">
                   <View className="flex-row items-center justify-between mb-2">
                     <Text className="text-xs font-bold text-ink uppercase tracking-wider">
-                      Address / Location
+                      {t("borrowerForm.addressLabel")}
                     </Text>
                     <Pressable
                       onPress={() => setShowMoreDetails(false)}
                       hitSlop={8}
                     >
-                      <Text className="text-xs font-bold text-bai">Hide</Text>
+                      <Text className="text-xs font-bold text-bai">
+                        {t("borrowerForm.hideMoreDetails")}
+                      </Text>
                     </Pressable>
                   </View>
                   <View className="flex-row items-center rounded-xl border border-border bg-white px-3.5 shadow-xs">
@@ -655,7 +681,7 @@ export function BorrowerFormModal({
                       color="#287A63"
                     />
                     <TextInput
-                      placeholder="e.g. Purok 3, Barangay San Jose"
+                      placeholder={t("borrowerForm.addressPlaceholder")}
                       placeholderTextColor="#9CA3AF"
                       value={address}
                       onChangeText={setAddress}
@@ -667,7 +693,7 @@ export function BorrowerFormModal({
                 {/* Notes */}
                 <View className="mb-6">
                   <Text className="text-xs font-bold text-ink uppercase tracking-wider mb-2">
-                    Notes
+                    {t("borrowerForm.notesLabel")}
                   </Text>
                   <View className="flex-row items-start rounded-xl border border-border bg-white px-3.5 py-2 shadow-xs">
                     <Ionicons
@@ -677,7 +703,7 @@ export function BorrowerFormModal({
                       style={{ marginTop: 2 }}
                     />
                     <TextInput
-                      placeholder="Any personal note, reference, or reminder..."
+                      placeholder={t("borrowerForm.notesPlaceholder")}
                       placeholderTextColor="#9CA3AF"
                       value={notes}
                       onChangeText={setNotes}
@@ -696,18 +722,23 @@ export function BorrowerFormModal({
               variant="button"
               haptic="none"
               disabled={isSubmitting}
-              className="flex-row items-center justify-center gap-2 py-4 rounded-xl shadow-sm bg-forest"
+              className="flex-row items-center justify-center gap-2 py-4 px-4 rounded-xl shadow-sm bg-forest"
               style={{ opacity: isSubmitting ? 0.6 : 1 }}
               onPress={handleSave}
               accessibilityRole="button"
             >
               <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" />
-              <Text className="text-white font-extrabold text-base">
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}
+                className="text-white font-extrabold text-base"
+              >
                 {isSubmitting
-                  ? "Saving..."
+                  ? t("borrowerForm.submitSaving")
                   : isEditing
-                    ? "Save Changes"
-                    : "Save Borrower"}
+                    ? t("borrowerForm.submitSaveChanges")
+                    : t("borrowerForm.submitSaveBorrower")}
               </Text>
             </AnimatedPressable>
 
@@ -718,14 +749,19 @@ export function BorrowerFormModal({
                 haptic="none"
                 disabled={isSubmitting}
                 containerClassName="mt-3"
-                className="flex-row items-center justify-center gap-2 py-3.5 rounded-xl bg-red-50 border border-red-200"
+                className="flex-row items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-red-50 border border-red-200"
                 onPress={handleDeleteBorrower}
                 accessibilityRole="button"
-                accessibilityLabel="Delete Borrower"
+                accessibilityLabel={t("borrowerForm.deleteButton")}
               >
                 <Ionicons name="trash-outline" size={18} color="#DC2626" />
-                <Text className="text-danger font-extrabold text-sm">
-                  Delete Borrower
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.78}
+                  className="text-danger font-extrabold text-sm"
+                >
+                  {t("borrowerForm.deleteButton")}
                 </Text>
               </AnimatedPressable>
             )}
@@ -734,10 +770,16 @@ export function BorrowerFormModal({
           {/* Delete Confirmation Modal */}
           <ConfirmModal
             visible={isDeleteConfirmOpen && Boolean(editingBorrower)}
-            title={editingBorrower ? `Papason si ${editingBorrower.name}?` : ""}
-            message="Sigurado ka nga gusto nimo tangtangon kining mangungutang sa imong listahan?"
-            cancelText="Kanselahon"
-            confirmText="Oo, Papasa"
+            title={
+              editingBorrower
+                ? t("borrowerForm.deleteConfirmTitle", {
+                    name: editingBorrower.name,
+                  })
+                : ""
+            }
+            message={t("borrowerForm.deleteConfirmMessage")}
+            cancelText={t("common.cancel")}
+            confirmText={t("borrowerForm.deleteConfirmButton")}
             loading={isSubmitting}
             onCancel={() => setIsDeleteConfirmOpen(false)}
             onConfirm={async () => {
@@ -753,8 +795,10 @@ export function BorrowerFormModal({
                 showFrogConfirmation({
                   type: "success",
                   mood: "happy",
-                  title: "Borrower Removed",
-                  message: `${deleted.name} removed from your list.`,
+                  title: t("borrowerForm.removedTitle"),
+                  message: t("borrowerForm.removedMessage", {
+                    name: deleted.name,
+                  }),
                   delayMs: Platform.OS === "ios" ? 320 : 180,
                 });
               } catch (err) {
@@ -763,10 +807,9 @@ export function BorrowerFormModal({
                   visible: true,
                   type: "error",
                   mood: "thinking",
-                  title: "Delete Failed",
-                  message:
-                    "Adunay problema sa pagpapas. Palihug suwayi pag-usab.",
-                  buttonText: "Suwayi Pag-usab",
+                  title: t("borrowerForm.deleteFailedTitle"),
+                  message: t("borrowerForm.deleteFailedMessage"),
+                  buttonText: t("borrowerForm.tryAgain"),
                 });
               } finally {
                 setIsSubmitting(false);
@@ -786,16 +829,18 @@ export function BorrowerFormModal({
               message={feedback.message}
               buttonText={
                 showAddTransaction
-                  ? "Add Utang Record"
+                  ? t("borrowerForm.addLoanCta")
                   : feedback.buttonText ||
-                    (feedback.type === "success" ? "Done" : "Try Again")
+                    (feedback.type === "success"
+                      ? t("borrowerForm.done")
+                      : t("borrowerForm.tryAgain"))
               }
               onPrimaryPress={
                 showAddTransaction ? handleAddTransaction : undefined
               }
               primaryIcon={showAddTransaction ? "add-circle" : undefined}
               secondaryButtonText={
-                showAddTransaction ? "Done, later na lang" : undefined
+                showAddTransaction ? t("borrowerForm.doneLaterCta") : undefined
               }
               onSecondaryPress={
                 showAddTransaction ? handleFeedbackClose : undefined
@@ -816,7 +861,7 @@ const styles = StyleSheet.create({
   tagButton: {
     width: "100%",
     paddingVertical: 10,
-    paddingHorizontal: 6,
+    paddingHorizontal: 4,
     borderRadius: 12,
     borderWidth: 1,
     flexDirection: "row",

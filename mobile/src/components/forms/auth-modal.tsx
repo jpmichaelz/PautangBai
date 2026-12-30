@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "@/contexts/auth-context";
+import { useLanguage } from "@/i18n";
 import { Frog } from "@/components/frog";
 import { getApiBaseUrl, setApiBaseUrl } from "@/services/api/apiClient";
 
@@ -23,6 +24,7 @@ interface AuthModalProps {
 
 export function AuthModal({ visible, onClose, onSuccess }: AuthModalProps) {
   const { login, register } = useAuth();
+  const { t } = useLanguage();
 
   const [mode, setMode] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
@@ -52,11 +54,11 @@ export function AuthModal({ visible, onClose, onSuccess }: AuthModalProps) {
 
   const handleSubmit = async () => {
     if (!username.trim()) {
-      setErrorMessage("Please enter a username.");
+      setErrorMessage(t("auth.errorModalUsernameRequired"));
       return;
     }
     if (!password || password.length < 6) {
-      setErrorMessage("Password must be at least 6 characters.");
+      setErrorMessage(t("auth.errorModalPasswordShort"));
       return;
     }
 
@@ -80,12 +82,10 @@ export function AuthModal({ visible, onClose, onSuccess }: AuthModalProps) {
         onSuccess?.();
         onClose();
       } else {
-        setErrorMessage(
-          res.error || "Authentication failed. Please check your credentials.",
-        );
+        setErrorMessage(res.error || t("auth.errorModalAuthFailed"));
       }
     } catch {
-      setErrorMessage("An unexpected error occurred. Please try again.");
+      setErrorMessage(t("auth.errorModalUnexpected"));
     } finally {
       setIsSubmitting(false);
     }
@@ -112,22 +112,29 @@ export function AuthModal({ visible, onClose, onSuccess }: AuthModalProps) {
         <View className="bg-paper rounded-t-3xl max-h-[92%] border-t border-border overflow-hidden shadow-2xl">
           {/* Header Bar */}
           <View className="flex-row items-center justify-between px-5 pt-4 pb-2 border-b border-border bg-white">
-            <View className="flex-row items-center gap-2">
+            <View className="flex-row items-center gap-2 flex-1 min-w-0 mr-2">
               <Frog mood="welcome" size={36} />
-              <View>
-                <Text className="text-base font-extrabold text-forest-900">
-                  {mode === "login" ? "Log In to PautangBai" : "Create Account"}
+              <View className="flex-1 min-w-0">
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                  className="text-base font-extrabold text-forest-900"
+                >
+                  {mode === "login"
+                    ? t("auth.modalLoginTitle")
+                    : t("auth.createAccount")}
                 </Text>
-                <Text className="text-xs text-slate">
-                  Sync & back up your loan records
+                <Text numberOfLines={1} className="text-xs text-slate">
+                  {t("auth.modalSubtitle")}
                 </Text>
               </View>
             </View>
             <Pressable
               onPress={handleClose}
               disabled={isSubmitting}
-              className="w-10 h-10 items-center justify-center rounded-full bg-slate/10 active:bg-slate/20"
-              accessibilityLabel="Close auth dialog"
+              className="w-10 h-10 items-center justify-center rounded-full bg-slate/10 active:bg-slate/20 shrink-0"
+              accessibilityLabel={t("auth.closeModalA11y")}
             >
               <Ionicons name="close" size={20} color="#173D35" />
             </Pressable>
@@ -150,6 +157,7 @@ export function AuthModal({ visible, onClose, onSuccess }: AuthModalProps) {
                   {
                     flex: 1,
                     paddingVertical: 10,
+                    paddingHorizontal: 8,
                     borderRadius: 8,
                     alignItems: "center",
                     justifyContent: "center",
@@ -162,13 +170,16 @@ export function AuthModal({ visible, onClose, onSuccess }: AuthModalProps) {
                 ]}
               >
                 <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
                   style={{
                     fontSize: 14,
                     fontWeight: "700",
                     color: mode === "login" ? "#173D35" : "#66716D",
                   }}
                 >
-                  Log In
+                  {t("auth.logIn")}
                 </Text>
               </Pressable>
 
@@ -181,6 +192,7 @@ export function AuthModal({ visible, onClose, onSuccess }: AuthModalProps) {
                   {
                     flex: 1,
                     paddingVertical: 10,
+                    paddingHorizontal: 8,
                     borderRadius: 8,
                     alignItems: "center",
                     justifyContent: "center",
@@ -193,13 +205,16 @@ export function AuthModal({ visible, onClose, onSuccess }: AuthModalProps) {
                 ]}
               >
                 <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
                   style={{
                     fontSize: 14,
                     fontWeight: "700",
                     color: mode === "register" ? "#173D35" : "#66716D",
                   }}
                 >
-                  Create Account
+                  {t("auth.createAccount")}
                 </Text>
               </Pressable>
             </View>
@@ -218,13 +233,15 @@ export function AuthModal({ visible, onClose, onSuccess }: AuthModalProps) {
             {mode === "register" && (
               <View className="mb-3.5">
                 <Text className="text-xs font-bold text-forest-900 mb-1.5 ml-1">
-                  Full Name{" "}
-                  <Text className="text-slate font-normal">(Optional)</Text>
+                  {t("auth.fullNameLabel")}{" "}
+                  <Text className="text-slate font-normal">
+                    ({t("common.optional")})
+                  </Text>
                 </Text>
                 <TextInput
                   value={name}
                   onChangeText={setName}
-                  placeholder="e.g. Juan Dela Cruz"
+                  placeholder={t("auth.namePlaceholder")}
                   placeholderTextColor="#94A3B8"
                   autoCapitalize="words"
                   editable={!isSubmitting}
@@ -236,14 +253,14 @@ export function AuthModal({ visible, onClose, onSuccess }: AuthModalProps) {
             {/* Username Input */}
             <View className="mb-3.5">
               <Text className="text-xs font-bold text-forest-900 mb-1.5 ml-1">
-                Username
+                {t("auth.usernameLabel")}
               </Text>
               <View className="flex-row items-center bg-white border border-border rounded-xl px-3.5 min-h-[48px]">
                 <Ionicons name="person-outline" size={18} color="#66716D" />
                 <TextInput
                   value={username}
                   onChangeText={setUsername}
-                  placeholder="e.g. juan99"
+                  placeholder={t("auth.usernamePlaceholder")}
                   placeholderTextColor="#94A3B8"
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -256,7 +273,7 @@ export function AuthModal({ visible, onClose, onSuccess }: AuthModalProps) {
             {/* Password Input */}
             <View className="mb-5">
               <Text className="text-xs font-bold text-forest-900 mb-1.5 ml-1">
-                Password
+                {t("auth.passwordLabel")}
               </Text>
               <View className="flex-row items-center bg-white border border-border rounded-xl px-3.5 min-h-[48px]">
                 <Ionicons
@@ -269,8 +286,8 @@ export function AuthModal({ visible, onClose, onSuccess }: AuthModalProps) {
                   onChangeText={setPassword}
                   placeholder={
                     mode === "register"
-                      ? "At least 6 characters"
-                      : "Enter password"
+                      ? t("auth.passwordMinPlaceholder")
+                      : t("auth.passwordPlaceholderShort")
                   }
                   placeholderTextColor="#94A3B8"
                   secureTextEntry={!showPassword}
@@ -283,7 +300,9 @@ export function AuthModal({ visible, onClose, onSuccess }: AuthModalProps) {
                   onPress={() => setShowPassword((prev) => !prev)}
                   className="p-1.5 min-h-[40px] min-w-[40px] items-center justify-center"
                   accessibilityLabel={
-                    showPassword ? "Hide password" : "Show password"
+                    showPassword
+                      ? t("auth.hidePasswordA11y")
+                      : t("auth.showPasswordA11y")
                   }
                 >
                   <Ionicons
@@ -313,8 +332,15 @@ export function AuthModal({ visible, onClose, onSuccess }: AuthModalProps) {
                     size={20}
                     color="#FFFFFF"
                   />
-                  <Text className="text-white font-extrabold text-sm">
-                    {mode === "login" ? "Log In" : "Create Account"}
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                    className="text-white font-extrabold text-sm"
+                  >
+                    {mode === "login"
+                      ? t("auth.logIn")
+                      : t("auth.createAccount")}
                   </Text>
                 </>
               )}
@@ -329,7 +355,7 @@ export function AuthModal({ visible, onClose, onSuccess }: AuthModalProps) {
                 <View className="flex-row items-center gap-1.5">
                   <Ionicons name="server-outline" size={14} color="#66716D" />
                   <Text className="text-xs text-slate font-medium">
-                    Server Configuration
+                    {t("auth.serverConfigTitle")}
                   </Text>
                 </View>
                 <Ionicons
@@ -342,8 +368,7 @@ export function AuthModal({ visible, onClose, onSuccess }: AuthModalProps) {
               {showServerConfig && (
                 <View className="mt-2 p-3 bg-white border border-border rounded-xl">
                   <Text className="text-[11px] text-slate mb-1.5">
-                    Laravel API URL (use 10.0.2.2 for Android emulator, LAN IP
-                    for phone):
+                    {t("auth.serverConfigHelper")}
                   </Text>
                   <TextInput
                     value={serverUrl}
@@ -358,8 +383,13 @@ export function AuthModal({ visible, onClose, onSuccess }: AuthModalProps) {
                     onPress={handleSaveServerUrl}
                     className="bg-emerald-700 py-2 rounded-lg items-center min-h-[36px] justify-center"
                   >
-                    <Text className="text-white text-xs font-bold">
-                      Apply Server URL
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
+                      className="text-white text-xs font-bold"
+                    >
+                      {t("auth.applyServerUrl")}
                     </Text>
                   </Pressable>
                 </View>

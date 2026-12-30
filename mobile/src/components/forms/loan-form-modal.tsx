@@ -40,6 +40,8 @@ import { enforceImmersiveSystemBars } from "@/utils/system-bars";
 import { syncStateHelper } from "@/services/sync/syncService";
 import { useShake } from "@/hooks/use-shake";
 import { AnimatedPressable } from "@/components/animated-pressable";
+import { useLanguage } from "@/i18n";
+import { formatBorrowerTag } from "@/utils/formatters";
 
 interface LoanFormModalProps {
   visible: boolean;
@@ -58,6 +60,7 @@ export function LoanFormModal({
   onSuccess,
   onAddBorrowerPress,
 }: LoanFormModalProps) {
+  const { t } = useLanguage();
   const db = useSQLiteContext();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const principalInputRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -189,7 +192,7 @@ export function LoanFormModal({
       (parseFloat(fixedFeeInput.replace(/,/g, "")) || 0) * 100,
     );
     if (calculatedFeeMinor > 0) {
-      termExplanation = "Patong sa utang";
+      termExplanation = t("loanForm.termExplanationFixed");
     }
   } else if (interestType === "percentage_flat") {
     calculatedFeeMinor = calculateTotalChargeMinor({
@@ -198,7 +201,9 @@ export function LoanFormModal({
       interestRate: percentageRateInput,
     });
     if (parsedRate > 0) {
-      termExplanation = `${parsedRate}% one-time fee`;
+      termExplanation = t("loanForm.termExplanationFlat", {
+        rate: parsedRate,
+      });
     }
   } else if (interestType === "percentage_daily") {
     const days = Math.max(1, parseInt(termUnits, 10) || 1);
@@ -210,7 +215,11 @@ export function LoanFormModal({
     });
     if (parsedRate > 0) {
       const totalPct = (parsedRate * days).toFixed(1).replace(/\.0$/, "");
-      termExplanation = `${parsedRate}%/day × ${days}d = ${totalPct}% total`;
+      termExplanation = t("loanForm.termExplanationDaily", {
+        rate: parsedRate,
+        count: days,
+        total: totalPct,
+      });
     }
   } else if (interestType === "percentage_weekly") {
     const weeks = Math.max(1, parseInt(termUnits, 10) || 1);
@@ -222,7 +231,11 @@ export function LoanFormModal({
     });
     if (parsedRate > 0) {
       const totalPct = (parsedRate * weeks).toFixed(1).replace(/\.0$/, "");
-      termExplanation = `${parsedRate}%/wk × ${weeks}w = ${totalPct}% total`;
+      termExplanation = t("loanForm.termExplanationWeekly", {
+        rate: parsedRate,
+        count: weeks,
+        total: totalPct,
+      });
     }
   } else if (interestType === "percentage_monthly") {
     const months = Math.max(1, parseInt(termUnits, 10) || 1);
@@ -234,7 +247,11 @@ export function LoanFormModal({
     });
     if (parsedRate > 0) {
       const totalPct = (parsedRate * months).toFixed(1).replace(/\.0$/, "");
-      termExplanation = `${parsedRate}%/mo × ${months}mo = ${totalPct}% total`;
+      termExplanation = t("loanForm.termExplanationMonthly", {
+        rate: parsedRate,
+        count: months,
+        total: totalPct,
+      });
     }
   }
   const totalLoanDueMinor = principalMinor + calculatedFeeMinor;
@@ -340,8 +357,11 @@ export function LoanFormModal({
       showFrogConfirmation({
         type: "success",
         mood: "celebrate",
-        title: "Loan Recorded!",
-        message: `${formatPHP(savedLoan.principal_minor)} for ${borrowerObj?.name || "borrower"}`,
+        title: t("loanForm.recordedTitle"),
+        message: t("loanForm.recordedMessage", {
+          amount: formatPHP(savedLoan.principal_minor),
+          name: borrowerObj?.name || t("loanForm.defaultBorrowerName"),
+        }),
         delayMs: Platform.OS === "ios" ? 320 : 180,
       });
     } catch (err) {
@@ -349,8 +369,8 @@ export function LoanFormModal({
       setFeedback({
         visible: true,
         type: "error",
-        title: "Failed to Create Loan",
-        message: "Unable to record loan right now. Please try again.",
+        title: t("loanForm.errorTitle"),
+        message: t("loanForm.errorMessage"),
       });
     } finally {
       setIsSubmitting(false);
@@ -385,19 +405,26 @@ export function LoanFormModal({
               haptic="light"
               onPress={handleClose}
               hitSlop={12}
-              className="flex-row items-center gap-1.5 py-2 px-3 rounded-full bg-white/80 border border-border shadow-xs"
-              accessibilityLabel="Back"
+              className="flex-row items-center gap-1.5 py-2 px-3 rounded-full bg-white/80 border border-border shadow-xs shrink-0"
+              accessibilityLabel={t("common.back")}
               accessibilityRole="button"
             >
               <Ionicons name="arrow-back" size={18} color="#173D35" />
-              <Text className="text-xs font-extrabold text-forest-900">Back</Text>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}
+                className="text-xs font-extrabold text-forest-900"
+              >
+                {t("common.back")}
+              </Text>
             </AnimatedPressable>
 
             <Text
               numberOfLines={1}
               className="flex-1 text-center text-base font-black text-forest-900 tracking-tight"
             >
-              Bag-ong Pautang
+              {t("loanForm.title")}
             </Text>
 
             <View style={{ width: 64 }} />
@@ -415,7 +442,7 @@ export function LoanFormModal({
             <View className="items-center mb-4">
               <Frog mood="newLoan" size={84} />
               <Text className="text-xs font-medium text-slate-700 mt-1 text-center">
-                Record principal, interest rule, and due date.
+                {t("loanForm.subtitle")}
               </Text>
             </View>
 
@@ -426,7 +453,7 @@ export function LoanFormModal({
               }}
             >
               <Text className="text-xs font-bold text-ink uppercase tracking-wider mb-2">
-                Mangungutang / Borrower *
+                {t("loanForm.borrowerLabel")}
               </Text>
             {selectedBorrower ? (
               <AnimatedPressable
@@ -450,12 +477,19 @@ export function LoanFormModal({
                     <Text numberOfLines={1} className="text-xs text-slate-600">
                       {selectedBorrower.phone ||
                         selectedBorrower.address ||
-                        "Active Borrower"}
+                        t("loanForm.activeBorrower")}
                     </Text>
                   </View>
                 </View>
                 <View className="flex-row items-center gap-1 py-1.5 px-3 rounded-full bg-forest-900/10 shrink-0">
-                  <Text className="text-xs font-bold text-forest-900">Change</Text>
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.78}
+                    className="text-xs font-bold text-forest-900"
+                  >
+                    {t("loanForm.changeBorrower")}
+                  </Text>
                   <Ionicons name="chevron-down" size={13} color="#173D35" />
                 </View>
               </AnimatedPressable>
@@ -502,7 +536,7 @@ export function LoanFormModal({
                             : "text-forest-900"
                         }`}
                       >
-                        Pilia ang Mangungutang / Select Borrower
+                        {t("loanForm.selectBorrower")}
                       </Text>
                     </View>
                     <Ionicons
@@ -535,7 +569,7 @@ export function LoanFormModal({
               }}
             >
               <Text className="text-xs font-bold text-ink uppercase tracking-wider mb-2">
-                Loan Amount (PHP ₱) *
+                {t("loanForm.amountLabel")}
               </Text>
               <Animated.View style={principalShake.animatedStyle}>
                 <View
@@ -577,7 +611,7 @@ export function LoanFormModal({
                       }}
                       hitSlop={12}
                       accessibilityRole="button"
-                      accessibilityLabel="Clear loan amount"
+                      accessibilityLabel={t("loanForm.clearAmountA11y")}
                     >
                       <Ionicons name="close-circle" size={20} color="#9CA3AF" />
                     </Pressable>
@@ -607,13 +641,13 @@ export function LoanFormModal({
               }}
             >
               <Text className="text-xs font-bold text-ink uppercase tracking-wider mb-2">
-                Date Borrowed / Petsa sa Utang
+                {t("loanForm.dateBorrowedLabel")}
               </Text>
             <View className="flex-row gap-2 mb-2">
               {[
-                { key: "today", label: "Today" },
-                { key: "yesterday", label: "Yesterday" },
-                { key: "custom", label: "Custom Date" },
+                { key: "today", label: t("loanForm.dateToday") },
+                { key: "yesterday", label: t("loanForm.dateYesterday") },
+                { key: "custom", label: t("loanForm.dateCustomize") },
               ].map((opt) => (
                 <AnimatedPressable
                   key={opt.key}
@@ -654,7 +688,7 @@ export function LoanFormModal({
                 <Animated.View style={loanDateShake.animatedStyle}>
                   <TextInput
                     ref={customLoanDateRef}
-                    placeholder="YYYY-MM-DD (e.g. 2026-10-15)"
+                    placeholder={t("loanForm.datePlaceholder")}
                     placeholderTextColor="#9CA3AF"
                     value={customLoanDate}
                     onChangeText={(text) => {
@@ -688,23 +722,23 @@ export function LoanFormModal({
                   </View>
                 ) : (
                   <Text className="text-[11px] text-slate-500 mt-1">
-                    Format: YYYY-MM-DD (Year-Month-Day)
+                    {t("loanForm.dateFormatHint")}
                   </Text>
                 )}
               </View>
             )}
             </View>
 
-            {/* 4. Tubo / Interest Fee */}
+            {/* 4. Interest Fee */}
             <Text className="text-xs font-bold text-ink uppercase tracking-wider mb-2 mt-2">
-              Tubo / Interest
+              {t("loanForm.interestLabel")}
             </Text>
             {/* Primary Mode Tabs */}
             <View className="flex-row gap-2 mb-3">
               {[
-                { key: "none", label: "Walay Tubo" },
-                { key: "fixed_amount", label: "Patong (₱)" },
-                { key: "percentage", label: "Porsyento (%)" },
+                { key: "none", label: t("loanForm.interestNone") },
+                { key: "fixed_amount", label: t("loanForm.interestFixed") },
+                { key: "percentage", label: t("loanForm.interestPercent") },
               ].map((tab) => {
                 const isSelected =
                   tab.key === "percentage"
@@ -740,7 +774,7 @@ export function LoanFormModal({
                     <Text
                       numberOfLines={1}
                       adjustsFontSizeToFit
-                      minimumFontScale={0.78}
+                      minimumFontScale={0.68}
                       className={`text-xs font-bold text-center ${
                         isSelected ? "text-white" : "text-ink"
                       }`}
@@ -752,18 +786,18 @@ export function LoanFormModal({
               })}
             </View>
 
-            {/* Patong / Fixed Fee Input */}
+            {/* Fixed Fee Input */}
             {interestType === "fixed_amount" && (
               <View className="mb-4 p-3.5 rounded-2xl bg-white border border-border shadow-xs">
                 <Text className="text-xs font-bold text-ink uppercase tracking-wider mb-2">
-                  Kantidad sa Patong / Tubo (₱)
+                  {t("loanForm.fixedFeeLabel")}
                 </Text>
                 <View className="flex-row items-center rounded-xl border border-border bg-white px-3.5 py-2.5">
                   <Text className="text-base font-black text-forest-900 mr-2">
                     ₱
                   </Text>
                   <TextInput
-                    placeholder="e.g. 100 o 200"
+                    placeholder={t("loanForm.fixedFeePlaceholder")}
                     placeholderTextColor="#9CA3AF"
                     value={fixedFeeInput}
                     onChangeText={setFixedFeeInput}
@@ -780,14 +814,26 @@ export function LoanFormModal({
                 {/* Sub-period Selector */}
                 <View>
                   <Text className="text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">
-                    Interest Type
+                    {t("loanForm.interestTypeLabel")}
                   </Text>
                   <View className="flex-row flex-wrap gap-2">
                     {[
-                      { key: "percentage_flat", label: "Flat % (One-time)" },
-                      { key: "percentage_monthly", label: "Monthly %" },
-                      { key: "percentage_weekly", label: "Weekly %" },
-                      { key: "percentage_daily", label: "Daily %" },
+                      {
+                        key: "percentage_flat",
+                        label: t("loanForm.periodFlat"),
+                      },
+                      {
+                        key: "percentage_monthly",
+                        label: t("loanForm.periodMonthly"),
+                      },
+                      {
+                        key: "percentage_weekly",
+                        label: t("loanForm.periodWeekly"),
+                      },
+                      {
+                        key: "percentage_daily",
+                        label: t("loanForm.periodDaily"),
+                      },
                     ].map((opt) => (
                       <Pressable
                         key={opt.key}
@@ -812,6 +858,9 @@ export function LoanFormModal({
                         }}
                       >
                         <Text
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.78}
                           className={`text-xs font-bold ${
                             interestType === opt.key ? "text-white" : "text-ink"
                           }`}
@@ -827,19 +876,19 @@ export function LoanFormModal({
                 <View>
                   <Text className="text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">
                     {interestType === "percentage_daily"
-                      ? "Daily Rate (%)"
+                      ? t("loanForm.rateDailyLabel")
                       : interestType === "percentage_weekly"
-                        ? "Weekly Rate (%)"
+                        ? t("loanForm.rateWeeklyLabel")
                         : interestType === "percentage_monthly"
-                          ? "Monthly Rate (%)"
-                          : "Flat Rate (%)"}
+                          ? t("loanForm.rateMonthlyLabel")
+                          : t("loanForm.rateFlatLabel")}
                   </Text>
                   <View className="flex-row items-center rounded-xl border border-border bg-white px-3.5 py-2.5">
                     <TextInput
                       placeholder={
                         interestType === "percentage_daily"
-                          ? "e.g. 1"
-                          : "e.g. 5 or 10"
+                          ? t("loanForm.rateDailyPlaceholder")
+                          : t("loanForm.rateOtherPlaceholder")
                       }
                       placeholderTextColor="#9CA3AF"
                       value={percentageRateInput}
@@ -861,14 +910,14 @@ export function LoanFormModal({
                 {interestType === "percentage_daily" && (
                   <View>
                     <Text className="text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">
-                      Agreed Term (Days)
+                      {t("loanForm.termDaysLabel")}
                     </Text>
                     <View className="flex-row gap-1.5">
                       {[
-                        { key: "7", label: "7 Days" },
-                        { key: "15", label: "15 Days" },
-                        { key: "30", label: "30 Days" },
-                        { key: "60", label: "60 Days" },
+                        { key: "7", label: t("loanForm.termDayOption", { count: 7 }) },
+                        { key: "15", label: t("loanForm.termDayOption", { count: 15 }) },
+                        { key: "30", label: t("loanForm.termDayOption", { count: 30 }) },
+                        { key: "60", label: t("loanForm.termDayOption", { count: 60 }) },
                       ].map((opt) => (
                         <Pressable
                           key={opt.key}
@@ -882,7 +931,7 @@ export function LoanFormModal({
                           <Text
                             numberOfLines={1}
                             adjustsFontSizeToFit
-                            minimumFontScale={0.78}
+                            minimumFontScale={0.68}
                             className={`text-xs font-bold ${
                               termUnits === opt.key ? "text-white" : "text-ink"
                             }`}
@@ -898,14 +947,14 @@ export function LoanFormModal({
                 {interestType === "percentage_weekly" && (
                   <View>
                     <Text className="text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">
-                      Agreed Term (Weeks)
+                      {t("loanForm.termWeeksLabel")}
                     </Text>
                     <View className="flex-row gap-1.5">
                       {[
-                        { key: "1", label: "1 Wk" },
-                        { key: "2", label: "2 Wks" },
-                        { key: "3", label: "3 Wks" },
-                        { key: "4", label: "4 Wks" },
+                        { key: "1", label: t("loanForm.termWeekOne", { count: 1 }) },
+                        { key: "2", label: t("loanForm.termWeekMany", { count: 2 }) },
+                        { key: "3", label: t("loanForm.termWeekMany", { count: 3 }) },
+                        { key: "4", label: t("loanForm.termWeekMany", { count: 4 }) },
                       ].map((opt) => (
                         <Pressable
                           key={opt.key}
@@ -919,7 +968,7 @@ export function LoanFormModal({
                           <Text
                             numberOfLines={1}
                             adjustsFontSizeToFit
-                            minimumFontScale={0.78}
+                            minimumFontScale={0.68}
                             className={`text-xs font-bold ${
                               termUnits === opt.key ? "text-white" : "text-ink"
                             }`}
@@ -935,14 +984,14 @@ export function LoanFormModal({
                 {interestType === "percentage_monthly" && (
                   <View>
                     <Text className="text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">
-                      Agreed Term (Months)
+                      {t("loanForm.termMonthsLabel")}
                     </Text>
                     <View className="flex-row gap-1.5">
                       {[
-                        { key: "1", label: "1 Mo" },
-                        { key: "2", label: "2 Mos" },
-                        { key: "3", label: "3 Mos" },
-                        { key: "6", label: "6 Mos" },
+                        { key: "1", label: t("loanForm.termMonthOne", { count: 1 }) },
+                        { key: "2", label: t("loanForm.termMonthMany", { count: 2 }) },
+                        { key: "3", label: t("loanForm.termMonthMany", { count: 3 }) },
+                        { key: "6", label: t("loanForm.termMonthMany", { count: 6 }) },
                       ].map((opt) => (
                         <Pressable
                           key={opt.key}
@@ -956,7 +1005,7 @@ export function LoanFormModal({
                           <Text
                             numberOfLines={1}
                             adjustsFontSizeToFit
-                            minimumFontScale={0.78}
+                            minimumFontScale={0.68}
                             className={`text-xs font-bold ${
                               termUnits === opt.key ? "text-white" : "text-ink"
                             }`}
@@ -982,15 +1031,15 @@ export function LoanFormModal({
                 }}
               >
                 <Text className="text-xs font-bold text-ink uppercase tracking-wider mb-2">
-                  Due Date / Tingbayad
+                  {t("loanForm.dueDateLabel")}
                 </Text>
                 <View className="flex-row flex-wrap gap-2 mb-2">
                   {[
-                    { key: "15", label: "15 Days" },
-                    { key: "30", label: "30 Days" },
-                    { key: "60", label: "60 Days" },
-                    { key: "custom", label: "Custom" },
-                    { key: "none", label: "No Due Date" },
+                    { key: "15", label: t("loanForm.termDayOption", { count: 15 }) },
+                    { key: "30", label: t("loanForm.termDayOption", { count: 30 }) },
+                    { key: "60", label: t("loanForm.termDayOption", { count: 60 }) },
+                    { key: "custom", label: t("loanForm.dateCustomize") },
+                    { key: "none", label: t("common.noDueDate") },
                   ].map((opt) => (
                     <Pressable
                       key={opt.key}
@@ -1011,6 +1060,9 @@ export function LoanFormModal({
                       }}
                     >
                       <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.78}
                         className={`text-xs font-bold ${
                           dueDateDays === opt.key ? "text-white" : "text-ink"
                         }`}
@@ -1025,7 +1077,7 @@ export function LoanFormModal({
                     <Animated.View style={dueDateShake.animatedStyle}>
                       <TextInput
                         ref={customDueDateRef}
-                        placeholder="YYYY-MM-DD (e.g. 2026-11-30)"
+                        placeholder={t("loanForm.dueDatePlaceholder")}
                         placeholderTextColor="#9CA3AF"
                         value={customDueDate}
                         onChangeText={(text) => {
@@ -1062,37 +1114,42 @@ export function LoanFormModal({
                       </View>
                     ) : (
                       <Text className="text-[11px] text-slate-500 mt-1">
-                        Format: YYYY-MM-DD (Year-Month-Day)
+                        {t("loanForm.dateFormatHint")}
                       </Text>
                     )}
                   </View>
                 )}
                 {previewDueDate && (
                   <Text className="text-xs font-medium text-emerald-800">
-                    Deadline: {previewDueDate}
+                    {t("loanForm.deadline", { date: previewDueDate })}
                   </Text>
                 )}
               </View>
             ) : (
               <View className="mb-4 p-3 rounded-xl bg-forest-900/5 border border-forest-900/10 flex-row items-center justify-between">
-                <View>
+                <View className="flex-1 min-w-0 mr-2">
                   <Text className="text-[10px] font-bold text-slate-600 uppercase">
-                    Auto-calculated Due Date
+                    {t("loanForm.autoDueDateLabel")}
                   </Text>
                   <Text className="text-xs font-black text-forest-900 mt-0.5">
-                    {previewDueDate || "Based on agreed term"}
+                    {previewDueDate || t("loanForm.autoDueDateFallback")}
                   </Text>
                 </View>
-                <Ionicons name="calendar" size={16} color="#173D35" />
+                <Ionicons
+                  name="calendar"
+                  size={16}
+                  color="#173D35"
+                  style={{ flexShrink: 0 }}
+                />
               </View>
             )}
 
             {/* 6. Notes (Optional) */}
             <Text className="text-xs font-bold text-ink uppercase tracking-wider mb-2">
-              Notes (Optional)
+              {t("loanForm.notesLabel")}
             </Text>
             <TextInput
-              placeholder="e.g. Para sa sari-sari store puhunan"
+              placeholder={t("loanForm.notesPlaceholder")}
               placeholderTextColor="#9CA3AF"
               value={loanNotes}
               onChangeText={setLoanNotes}
@@ -1107,7 +1164,7 @@ export function LoanFormModal({
               <View className="p-4 gap-2 bg-white">
                 <View className="flex-row items-center justify-between pb-2 border-b border-border/60">
                   <Text className="text-xs font-black text-forest-900 uppercase tracking-wider">
-                    Loan Summary
+                    {t("loanForm.summaryTitle")}
                   </Text>
                   <View className="flex-row items-center gap-1">
                     <Ionicons
@@ -1123,7 +1180,7 @@ export function LoanFormModal({
 
                 <View className="flex-row justify-between items-center gap-3">
                   <Text className="flex-1 min-w-0 text-xs text-slate-600">
-                    Principal (Gipautang):
+                    {t("loanForm.summaryPrincipal")}
                   </Text>
                   <Text
                     numberOfLines={1}
@@ -1139,7 +1196,7 @@ export function LoanFormModal({
                 <View className="flex-row justify-between items-center gap-3">
                   <View className="flex-1 min-w-0">
                     <Text className="text-xs text-slate-600">
-                      Interest / Tubo:
+                      {t("loanForm.summaryInterest")}
                     </Text>
                     {termExplanation ? (
                       <Text className="text-[10px] text-amber-700 font-medium">
@@ -1161,7 +1218,7 @@ export function LoanFormModal({
                 {previewDueDate ? (
                   <View className="flex-row justify-between items-center gap-3">
                     <Text className="flex-1 min-w-0 text-xs text-slate-600">
-                      Due Date (Tingbayad):
+                      {t("loanForm.summaryDueDate")}
                     </Text>
                     <Text className="text-xs font-bold text-forest-900 shrink-0">
                       {previewDueDate}
@@ -1179,13 +1236,13 @@ export function LoanFormModal({
               >
                 <View className="shrink-0">
                   <Text className="text-sm font-black text-forest-900">
-                    Total to Collect
+                    {t("loanForm.summaryTotalTitle")}
                   </Text>
                   <Text
                     className="text-[10px] font-medium"
                     style={{ color: "#4A6157" }}
                   >
-                    Total bayranan
+                    {t("loanForm.summaryTotalSubtitle")}
                   </Text>
                 </View>
                 <Text
@@ -1225,12 +1282,12 @@ export function LoanFormModal({
                 }`}
               >
                 {isSubmitting
-                  ? "Recording Loan..."
+                  ? t("loanForm.submitRecording")
                   : !selectedBorrowerId
-                  ? "Pili og Mangungutang (Select Borrower)"
+                  ? t("loanForm.submitSelectBorrower")
                   : principalMinor <= 0
-                  ? "Ibutang ang Kantidad (Enter Amount)"
-                  : "Ilista ang Pautang (Save Loan)"}
+                  ? t("loanForm.submitEnterAmount")
+                  : t("loanForm.submitSave")}
               </Text>
             </AnimatedPressable>
           </ScrollView>
@@ -1256,13 +1313,18 @@ export function LoanFormModal({
                 <Pressable
                   onPress={() => setIsBorrowerPickerOpen(false)}
                   hitSlop={12}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("common.close")}
                   className="w-9 h-9 rounded-full bg-white/80 border border-border items-center justify-center shadow-xs"
                 >
                   <Ionicons name="close" size={20} color="#173D35" />
                 </Pressable>
 
-                <Text className="text-base font-black text-forest-900">
-                  Pilia ang Mangungutang
+                <Text
+                  numberOfLines={1}
+                  className="flex-1 text-center text-base font-black text-forest-900"
+                >
+                  {t("loanForm.pickerTitle")}
                 </Text>
 
                 <View style={{ width: 36 }} />
@@ -1278,7 +1340,7 @@ export function LoanFormModal({
                     style={{ marginRight: 8 }}
                   />
                   <TextInput
-                    placeholder="Search by name, phone, or tag..."
+                    placeholder={t("loanForm.pickerSearchPlaceholder")}
                     placeholderTextColor="#9CA3AF"
                     value={borrowerSearch}
                     onChangeText={setBorrowerSearch}
@@ -1310,13 +1372,13 @@ export function LoanFormModal({
                         numberOfLines={1}
                         className="text-xs font-black text-forest-900"
                       >
-                        + Dugang Bag-ong Mangungutang
+                        {t("loanForm.pickerAddNewTitle")}
                       </Text>
                       <Text
                         numberOfLines={1}
                         className="text-[11px] text-emerald-800"
                       >
-                        Wala pa sa listahan? Ilista una diri.
+                        {t("loanForm.pickerAddNewSubtitle")}
                       </Text>
                     </View>
                   </View>
@@ -1335,12 +1397,14 @@ export function LoanFormModal({
                     <View className="p-8 rounded-2xl bg-white border border-border items-center justify-center gap-2 mt-2">
                       <Frog mood="searchEmpty" size={68} />
                       <Text className="text-sm font-bold text-forest-900 text-center">
-                        Walay nakit-an nga mangungutang
+                        {t("loanForm.pickerEmptyTitle")}
                       </Text>
                       <Text className="text-xs text-slate-600 text-center">
                         {borrowerSearch
-                          ? `Walay motakdo sa "${borrowerSearch}".`
-                          : "Wala pay narekord nga mangungutang."}
+                          ? t("loanForm.pickerEmptySearchBody", {
+                              query: borrowerSearch,
+                            })
+                          : t("loanForm.pickerEmptyBody")}
                       </Text>
                     </View>
                   ) : (
@@ -1390,7 +1454,7 @@ export function LoanFormModal({
                                   {tag && (
                                     <View className="px-2 py-0.5 rounded bg-emerald-100 border border-emerald-200 shrink-0">
                                       <Text className="text-[10px] font-bold text-emerald-800">
-                                        {tag}
+                                        {formatBorrowerTag(tag)}
                                       </Text>
                                     </View>
                                   )}
@@ -1399,7 +1463,9 @@ export function LoanFormModal({
                                   numberOfLines={1}
                                   className="text-xs text-slate-600 mt-0.5"
                                 >
-                                  {b.phone || b.address || "Active Borrower"}
+                                  {b.phone ||
+                                    b.address ||
+                                    t("loanForm.activeBorrower")}
                                 </Text>
                               </View>
                             </View>
@@ -1440,7 +1506,9 @@ export function LoanFormModal({
               message={feedback.message}
               buttonText={
                 feedback.buttonText ||
-                (feedback.type === "success" ? "Done" : "Try Again")
+                (feedback.type === "success"
+                  ? t("loanForm.done")
+                  : t("loanForm.tryAgain"))
               }
               onClose={handleFeedbackClose}
             />

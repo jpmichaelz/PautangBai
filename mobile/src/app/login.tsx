@@ -16,6 +16,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "@/contexts/auth-context";
+import { useLanguage } from "@/i18n";
 import { Frog } from "@/components/frog";
 import { getApiBaseUrl, setApiBaseUrl } from "@/services/api/apiClient";
 import PautangBaiLogo from "@/assets/images/PAUTANGBAI_LOGO.svg";
@@ -44,6 +45,7 @@ export default function LoginScreen({
 }: LoginScreenProps = {}) {
   const router = useRouter();
   const { login, continueOffline } = useAuth();
+  const { t } = useLanguage();
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -64,8 +66,8 @@ export default function LoginScreen({
     if (!username.trim()) {
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       setError({
-        title: "Username required",
-        message: "Please enter your username to continue.",
+        title: t("auth.errorUsernameRequiredTitle"),
+        message: t("auth.errorLoginUsernameRequiredMsg"),
         field: "username",
       });
       return;
@@ -73,8 +75,8 @@ export default function LoginScreen({
     if (!password) {
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       setError({
-        title: "Password required",
-        message: "Please enter your password to sign in.",
+        title: t("auth.errorPasswordRequiredTitle"),
+        message: t("auth.errorPasswordRequiredMsg"),
         field: "password",
       });
       return;
@@ -95,10 +97,8 @@ export default function LoginScreen({
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
         if (res.status === 401) {
           setError({
-            title: "Invalid Credentials",
-            message:
-              res.error ||
-              "The username or password you entered is incorrect. Please try again.",
+            title: t("auth.errorInvalidCredentialsTitle"),
+            message: res.error || t("auth.errorInvalidCredentialsMsg"),
             field: "all",
           });
         } else if (res.status === 422 && res.errors) {
@@ -108,12 +108,12 @@ export default function LoginScreen({
           const firstMsg =
             res.errors[firstField]?.[0] ||
             res.error ||
-            "Please check the information you entered.";
+            t("auth.errorCheckInputMsg");
           setError({
             title:
               firstField === "password"
-                ? "Invalid Password"
-                : "Check Your Input",
+                ? t("auth.errorInvalidPasswordTitle")
+                : t("auth.errorCheckInputTitle"),
             message: firstMsg,
             field:
               firstField === "username" || firstField === "password"
@@ -122,17 +122,14 @@ export default function LoginScreen({
           });
         } else if (res.status === 0 || !res.status) {
           setError({
-            title: "Cannot Sign In — No Internet Connection",
-            message:
-              "You are currently offline. Please connect to the internet or Wi-Fi to sign in, or tap 'Continue Offline' below.",
+            title: t("auth.errorLoginOfflineTitle"),
+            message: t("auth.errorLoginOfflineMsg"),
             isNetwork: true,
           });
         } else {
           setError({
-            title: "Sign In Failed",
-            message:
-              res.error ||
-              "An unexpected error occurred while signing in. Please try again.",
+            title: t("auth.errorLoginFailedTitle"),
+            message: res.error || t("auth.errorLoginFailedMsg"),
           });
         }
       }
@@ -140,9 +137,8 @@ export default function LoginScreen({
       console.error("[Auth Login Exception]:", err);
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       setError({
-        title: "Cannot Sign In — No Internet Connection",
-        message:
-          "You are currently offline. Please connect to the internet or Wi-Fi to sign in, or tap 'Continue Offline' below.",
+        title: t("auth.errorLoginOfflineTitle"),
+        message: t("auth.errorLoginOfflineMsg"),
         isNetwork: true,
       });
     } finally {
@@ -201,7 +197,7 @@ export default function LoginScreen({
                     className={`w-10 h-10 items-center justify-center rounded-full bg-white border border-frog/40 shadow-xs ${
                       isSubmitting ? "opacity-50" : "active:bg-mint/30"
                     }`}
-                    accessibilityLabel="Go back"
+                    accessibilityLabel={t("auth.goBackA11y")}
                   >
                     <Ionicons name="arrow-back" size={18} color="#173D35" />
                   </Pressable>
@@ -223,7 +219,7 @@ export default function LoginScreen({
                   <Frog mood={error ? "error" : "welcome"} size={104} />
                 </View>
                 <Text className="text-xl font-black text-forest-900 tracking-tight mt-2 text-center">
-                  Welcome Back, Bai!
+                  {t("auth.welcomeTitle")}
                 </Text>
               </View>
 
@@ -264,15 +260,20 @@ export default function LoginScreen({
                             onPress={() => continueOffline()}
                             className="flex-row items-center gap-1.5 py-1.5 px-3 rounded-lg bg-emerald-800 active:bg-emerald-900"
                             accessibilityRole="button"
-                            accessibilityLabel="Continue offline"
+                            accessibilityLabel={t("auth.continueOfflineA11y")}
                           >
                             <Ionicons
                               name="flash-outline"
                               size={13}
                               color="#FFFFFF"
                             />
-                            <Text className="text-[11px] font-black text-white">
-                              Continue Offline
+                            <Text
+                              numberOfLines={1}
+                              adjustsFontSizeToFit
+                              minimumFontScale={0.8}
+                              className="text-[11px] font-black text-white"
+                            >
+                              {t("auth.continueOfflineShort")}
                             </Text>
                           </Pressable>
                           <Pressable
@@ -284,15 +285,20 @@ export default function LoginScreen({
                             }}
                             className="flex-row items-center gap-1.5 py-1.5 px-2.5 rounded-lg bg-[#FEE2E2] active:bg-[#FECACA]"
                             accessibilityRole="button"
-                            accessibilityLabel="Configure server URL"
+                            accessibilityLabel={t("auth.configureServerA11y")}
                           >
                             <Ionicons
                               name="server-outline"
                               size={13}
                               color="#991B1B"
                             />
-                            <Text className="text-[11px] font-bold text-[#991B1B]">
-                              Server Settings
+                            <Text
+                              numberOfLines={1}
+                              adjustsFontSizeToFit
+                              minimumFontScale={0.8}
+                              className="text-[11px] font-bold text-[#991B1B]"
+                            >
+                              {t("auth.serverSettings")}
                             </Text>
                           </Pressable>
                         </View>
@@ -305,7 +311,7 @@ export default function LoginScreen({
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       className="w-6 h-6 rounded-full items-center justify-center active:bg-[#FEE2E2]"
                       accessibilityRole="button"
-                      accessibilityLabel="Dismiss error"
+                      accessibilityLabel={t("auth.dismissErrorA11y")}
                     >
                       <Ionicons name="close" size={16} color="#991B1B" />
                     </Pressable>
@@ -318,7 +324,7 @@ export default function LoginScreen({
                 {/* Username Input */}
                 <View>
                   <Text className="text-xs font-bold text-forest-900 mb-1.5 ml-1">
-                    Username
+                    {t("auth.usernameLabel")}
                   </Text>
                   <View
                     className={`flex-row items-center rounded-2xl px-4 min-h-[60px] shadow-xs border-2 ${
@@ -338,7 +344,7 @@ export default function LoginScreen({
                         setUsername(val);
                         if (error) dismissError();
                       }}
-                      placeholder="e.g. juan99"
+                      placeholder={t("auth.usernamePlaceholder")}
                       placeholderTextColor={
                         isUsernameInvalid ? "#E57373" : "#718096"
                       }
@@ -353,7 +359,7 @@ export default function LoginScreen({
                 {/* Password Input */}
                 <View>
                   <Text className="text-xs font-bold text-forest-900 mb-1.5 ml-1">
-                    Password
+                    {t("auth.passwordLabel")}
                   </Text>
                   <View
                     className={`flex-row items-center rounded-2xl px-4 min-h-[60px] shadow-xs border-2 ${
@@ -373,7 +379,7 @@ export default function LoginScreen({
                         setPassword(val);
                         if (error) dismissError();
                       }}
-                      placeholder="Enter your password"
+                      placeholder={t("auth.passwordPlaceholder")}
                       placeholderTextColor={
                         isPasswordInvalid ? "#E57373" : "#718096"
                       }
@@ -387,7 +393,9 @@ export default function LoginScreen({
                       onPress={() => setShowPassword((prev) => !prev)}
                       className="p-1 min-h-[44px] min-w-[44px] items-center justify-center"
                       accessibilityLabel={
-                        showPassword ? "Hide password" : "Show password"
+                        showPassword
+                          ? t("auth.hidePasswordA11y")
+                          : t("auth.showPasswordA11y")
                       }
                     >
                       <Ionicons
@@ -418,8 +426,13 @@ export default function LoginScreen({
                         size={22}
                         color="#FFFFFF"
                       />
-                      <Text className="text-white font-black text-base tracking-wide">
-                        Log In
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.8}
+                        className="text-white font-black text-base tracking-wide"
+                      >
+                        {t("auth.logIn")}
                       </Text>
                     </>
                   )}
@@ -438,10 +451,10 @@ export default function LoginScreen({
                 }
                 className="py-2 px-4 min-h-[44px] items-center justify-center"
               >
-                <Text className="text-xs text-white/90 font-bold">
-                  Don't have an account yet?{" "}
+                <Text className="text-xs text-white/90 font-bold text-center">
+                  {t("auth.noAccountPrompt")}{" "}
                   <Text className="font-black text-white underline">
-                    Register here
+                    {t("auth.registerHere")}
                   </Text>
                 </Text>
               </Pressable>
@@ -450,7 +463,7 @@ export default function LoginScreen({
               <View className="w-full flex-row items-center gap-2 my-2">
                 <View className="flex-1 h-px bg-white/20" />
                 <Text className="text-[10px] font-extrabold text-white/60 uppercase tracking-widest">
-                  OR
+                  {t("auth.orDivider")}
                 </Text>
                 <View className="flex-1 h-px bg-white/20" />
               </View>
@@ -458,11 +471,16 @@ export default function LoginScreen({
               <Pressable
                 onPress={() => continueOffline()}
                 disabled={isSubmitting}
-                className="w-full min-h-[48px] rounded-2xl bg-white/15 border border-white/30 items-center justify-center flex-row gap-2 active:bg-white/25 mb-3"
+                className="w-full min-h-[48px] px-3 rounded-2xl bg-white/15 border border-white/30 items-center justify-center flex-row gap-2 active:bg-white/25 mb-3"
               >
                 <Ionicons name="flash-outline" size={17} color="#FFFFFF" />
-                <Text className="text-white font-extrabold text-xs tracking-wide">
-                  Continue Offline (No Account)
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                  className="text-white font-extrabold text-xs tracking-wide"
+                >
+                  {t("auth.continueOfflineFull")}
                 </Text>
               </Pressable>
 
@@ -473,7 +491,7 @@ export default function LoginScreen({
               >
                 <Ionicons name="server-outline" size={13} color="#66716D" />
                 <Text className="text-[11px] text-slate font-medium">
-                  Server Settings
+                  {t("auth.serverSettings")}
                 </Text>
                 <Ionicons
                   name={showServerConfig ? "chevron-up" : "chevron-down"}
@@ -485,7 +503,7 @@ export default function LoginScreen({
               {showServerConfig && (
                 <View className="w-full mt-2 p-3 bg-white border border-border rounded-xl">
                   <Text className="text-[10px] text-slate mb-1">
-                    API Base URL (e.g. http://10.0.2.2:8000/api/v1):
+                    {t("auth.apiBaseUrlLabel")}
                   </Text>
                   <TextInput
                     value={serverUrl}
@@ -500,8 +518,13 @@ export default function LoginScreen({
                     onPress={handleSaveServerUrl}
                     className="bg-emerald-700 py-1.5 rounded-lg items-center"
                   >
-                    <Text className="text-white text-[11px] font-bold">
-                      Apply URL
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
+                      className="text-white text-[11px] font-bold"
+                    >
+                      {t("auth.applyUrl")}
                     </Text>
                   </Pressable>
                 </View>

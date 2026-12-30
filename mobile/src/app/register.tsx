@@ -16,6 +16,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "@/contexts/auth-context";
+import { useLanguage } from "@/i18n";
 import { Frog } from "@/components/frog";
 import PautangBaiLogo from "@/assets/images/PAUTANGBAI_LOGO.svg";
 import AuthBg from "@/assets/images/AUTH_BG.svg";
@@ -43,6 +44,7 @@ export default function RegisterScreen({
 }: RegisterScreenProps = {}) {
   const router = useRouter();
   const { register, continueOffline } = useAuth();
+  const { t } = useLanguage();
 
   // Form Fields
   const [username, setUsername] = useState("");
@@ -63,8 +65,8 @@ export default function RegisterScreen({
     if (!username.trim()) {
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       setError({
-        title: "Username required",
-        message: "Please choose a username to create your account.",
+        title: t("auth.errorUsernameRequiredTitle"),
+        message: t("auth.errorRegisterUsernameRequiredMsg"),
         field: "username",
       });
       return;
@@ -72,8 +74,8 @@ export default function RegisterScreen({
     if (username.trim().length < 3) {
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       setError({
-        title: "Username too short",
-        message: "Username must be at least 3 characters long.",
+        title: t("auth.errorUsernameShortTitle"),
+        message: t("auth.errorUsernameShortMsg"),
         field: "username",
       });
       return;
@@ -81,8 +83,8 @@ export default function RegisterScreen({
     if (!password || password.length < 6) {
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       setError({
-        title: "Password too short",
-        message: "Password must be at least 6 characters long.",
+        title: t("auth.errorPasswordShortTitle"),
+        message: t("auth.errorPasswordShortMsg"),
         field: "password",
       });
       return;
@@ -90,8 +92,8 @@ export default function RegisterScreen({
     if (password !== confirmPassword) {
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       setError({
-        title: "Passwords do not match",
-        message: "Confirm password does not match. Please retype.",
+        title: t("auth.errorConfirmMismatchTitle"),
+        message: t("auth.errorConfirmMismatchMsg"),
         field: "confirmPassword",
       });
       return;
@@ -121,25 +123,22 @@ export default function RegisterScreen({
           const firstMsg =
             res.errors[firstField]?.[0] ||
             res.error ||
-            "Please check the information you entered.";
+            t("auth.errorCheckInputMsg");
           setError({
-            title: "Check Your Input",
+            title: t("auth.errorCheckInputTitle"),
             message: firstMsg,
             field: firstField === "password" ? "password" : "username",
           });
         } else if (res.status === 0 || !res.status) {
           setError({
-            title: "Cannot Register — No Internet Connection",
-            message:
-              "You are currently offline. Please connect to the internet or Wi-Fi to create an account, or tap 'Continue Offline' below.",
+            title: t("auth.errorRegisterOfflineTitle"),
+            message: t("auth.errorRegisterOfflineMsg"),
             isNetwork: true,
           });
         } else {
           setError({
-            title: "Registration Failed",
-            message:
-              res.error ||
-              "Registration failed. Username may already be taken.",
+            title: t("auth.errorRegisterFailedTitle"),
+            message: res.error || t("auth.errorRegisterFailedMsg"),
             field: "username",
           });
         }
@@ -148,9 +147,8 @@ export default function RegisterScreen({
       console.error("[Auth Register Exception]:", err);
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       setError({
-        title: "Cannot Register — No Internet Connection",
-        message:
-          "You are currently offline. Please connect to the internet or Wi-Fi to create an account, or tap 'Continue Offline' below.",
+        title: t("auth.errorRegisterOfflineTitle"),
+        message: t("auth.errorRegisterOfflineMsg"),
         isNetwork: true,
       });
     } finally {
@@ -208,7 +206,7 @@ export default function RegisterScreen({
                 className={`w-10 h-10 items-center justify-center rounded-full bg-white border border-frog/40 shadow-xs ${
                   isSubmitting ? "opacity-50" : "active:bg-mint/30"
                 }`}
-                accessibilityLabel="Go back"
+                accessibilityLabel={t("auth.goBackA11y")}
               >
                 <Ionicons name="arrow-back" size={18} color="#173D35" />
               </Pressable>
@@ -229,7 +227,7 @@ export default function RegisterScreen({
                 <Frog mood={error ? "error" : "happy"} size={80} />
               </View>
               <Text className="text-xl font-black text-forest-900 tracking-tight mt-1.5 text-center">
-                Create Account
+                {t("auth.createAccount")}
               </Text>
             </View>
 
@@ -269,15 +267,20 @@ export default function RegisterScreen({
                         onPress={() => continueOffline()}
                         className="flex-row items-center gap-1.5 mt-2 self-start py-1.5 px-3 rounded-lg bg-emerald-800 active:bg-emerald-900"
                         accessibilityRole="button"
-                        accessibilityLabel="Continue offline"
+                        accessibilityLabel={t("auth.continueOfflineA11y")}
                       >
                         <Ionicons
                           name="flash-outline"
                           size={13}
                           color="#FFFFFF"
                         />
-                        <Text className="text-[11px] font-black text-white">
-                          Continue Offline
+                        <Text
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.8}
+                          className="text-[11px] font-black text-white"
+                        >
+                          {t("auth.continueOfflineShort")}
                         </Text>
                       </Pressable>
                     )}
@@ -289,7 +292,7 @@ export default function RegisterScreen({
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     className="w-6 h-6 rounded-full items-center justify-center active:bg-[#FEE2E2]"
                     accessibilityRole="button"
-                    accessibilityLabel="Dismiss error"
+                    accessibilityLabel={t("auth.dismissErrorA11y")}
                   >
                     <Ionicons name="close" size={16} color="#991B1B" />
                   </Pressable>
@@ -302,7 +305,8 @@ export default function RegisterScreen({
               {/* Username Input */}
               <View>
                 <Text className="text-xs font-bold text-forest-900 mb-1.5 ml-1">
-                  Username <Text className="text-danger-600">*</Text>
+                  {t("auth.usernameLabel")}{" "}
+                  <Text className="text-danger-600">*</Text>
                 </Text>
                 <View
                   className={`flex-row items-center rounded-2xl px-4 min-h-[58px] shadow-xs border-2 ${
@@ -322,7 +326,7 @@ export default function RegisterScreen({
                       setUsername(val);
                       if (error) dismissError();
                     }}
-                    placeholder="e.g. juan99"
+                    placeholder={t("auth.usernamePlaceholder")}
                     placeholderTextColor={
                       isUsernameInvalid ? "#E57373" : "#718096"
                     }
@@ -337,9 +341,9 @@ export default function RegisterScreen({
               {/* Full Name Input */}
               <View>
                 <Text className="text-xs font-bold text-forest-900 mb-1.5 ml-1">
-                  Your Name{" "}
+                  {t("auth.yourNameLabel")}{" "}
                   <Text className="text-forest-900/60 font-normal">
-                    (Optional)
+                    ({t("common.optional")})
                   </Text>
                 </Text>
                 <View className="flex-row items-center bg-white border-2 border-forest-900/25 rounded-2xl px-4 min-h-[58px] shadow-xs">
@@ -347,7 +351,7 @@ export default function RegisterScreen({
                   <TextInput
                     value={name}
                     onChangeText={setName}
-                    placeholder="e.g. Juan Dela Cruz"
+                    placeholder={t("auth.namePlaceholder")}
                     placeholderTextColor="#718096"
                     autoCapitalize="words"
                     editable={!isSubmitting}
@@ -359,7 +363,8 @@ export default function RegisterScreen({
               {/* Password Input */}
               <View>
                 <Text className="text-xs font-bold text-forest-900 mb-1.5 ml-1">
-                  Password <Text className="text-danger-600">*</Text>
+                  {t("auth.passwordLabel")}{" "}
+                  <Text className="text-danger-600">*</Text>
                 </Text>
                 <View
                   className={`flex-row items-center rounded-2xl px-4 min-h-[58px] shadow-xs border-2 ${
@@ -379,7 +384,7 @@ export default function RegisterScreen({
                       setPassword(val);
                       if (error) dismissError();
                     }}
-                    placeholder="At least 6 characters"
+                    placeholder={t("auth.passwordMinPlaceholder")}
                     placeholderTextColor={
                       isPasswordInvalid ? "#E57373" : "#718096"
                     }
@@ -393,7 +398,9 @@ export default function RegisterScreen({
                     onPress={() => setShowPassword((prev) => !prev)}
                     className="p-1 min-h-[44px] min-w-[44px] items-center justify-center"
                     accessibilityLabel={
-                      showPassword ? "Hide password" : "Show password"
+                      showPassword
+                        ? t("auth.hidePasswordA11y")
+                        : t("auth.showPasswordA11y")
                     }
                   >
                     <Ionicons
@@ -408,7 +415,8 @@ export default function RegisterScreen({
               {/* Confirm Password Input */}
               <View>
                 <Text className="text-xs font-bold text-forest-900 mb-1.5 ml-1">
-                  Confirm Password <Text className="text-danger-600">*</Text>
+                  {t("auth.confirmPasswordLabel")}{" "}
+                  <Text className="text-danger-600">*</Text>
                 </Text>
                 <View
                   className={`flex-row items-center rounded-2xl px-4 min-h-[58px] shadow-xs border-2 ${
@@ -428,7 +436,7 @@ export default function RegisterScreen({
                       setConfirmPassword(val);
                       if (error) dismissError();
                     }}
-                    placeholder="Repeat your password"
+                    placeholder={t("auth.confirmPasswordPlaceholder")}
                     placeholderTextColor={
                       isConfirmPasswordInvalid ? "#E57373" : "#718096"
                     }
@@ -456,8 +464,13 @@ export default function RegisterScreen({
                 ) : (
                   <>
                     <Ionicons name="sparkles" size={20} color="#FFFFFF" />
-                    <Text className="text-white font-black text-base tracking-wide">
-                      Create Account
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
+                      className="text-white font-black text-base tracking-wide"
+                    >
+                      {t("auth.createAccount")}
                     </Text>
                   </>
                 )}
@@ -473,10 +486,10 @@ export default function RegisterScreen({
               }
               className="py-2 px-4 min-h-[44px] items-center justify-center"
             >
-              <Text className="text-xs text-white/90 font-bold">
-                Already have an account?{" "}
+              <Text className="text-xs text-white/90 font-bold text-center">
+                {t("auth.haveAccountPrompt")}{" "}
                 <Text className="font-black text-white underline">
-                  Log In
+                  {t("auth.logIn")}
                 </Text>
               </Text>
             </Pressable>
@@ -485,7 +498,7 @@ export default function RegisterScreen({
             <View className="w-full flex-row items-center gap-2 my-2">
               <View className="flex-1 h-px bg-white/20" />
               <Text className="text-[10px] font-extrabold text-white/60 uppercase tracking-widest">
-                OR
+                {t("auth.orDivider")}
               </Text>
               <View className="flex-1 h-px bg-white/20" />
             </View>
@@ -493,11 +506,16 @@ export default function RegisterScreen({
             <Pressable
               onPress={() => continueOffline()}
               disabled={isSubmitting}
-              className="w-full min-h-[48px] rounded-2xl bg-white/15 border border-white/30 items-center justify-center flex-row gap-2 active:bg-white/25 mb-3"
+              className="w-full min-h-[48px] px-3 rounded-2xl bg-white/15 border border-white/30 items-center justify-center flex-row gap-2 active:bg-white/25 mb-3"
             >
               <Ionicons name="flash-outline" size={17} color="#FFFFFF" />
-              <Text className="text-white font-extrabold text-xs tracking-wide">
-                Continue Offline (No Account)
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                className="text-white font-extrabold text-xs tracking-wide"
+              >
+                {t("auth.continueOfflineFull")}
               </Text>
             </Pressable>
           </View>

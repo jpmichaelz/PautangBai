@@ -15,7 +15,12 @@ import { Loan, Borrower, Payment } from "@/types/database";
 import { formatPHP } from "@/services/interest/calculateInterest";
 import { calculateLoanBalance } from "@/services/balance/calculateBalance";
 import { getLocalDateString } from "@/services/date/dateUtils";
-import { formatReadableDate } from "@/utils/formatters";
+import {
+  formatBorrowerTag,
+  formatDueStatus,
+  formatReadableDate,
+} from "@/utils/formatters";
+import { useLanguage } from "@/i18n";
 import { Colors } from "@/constants/theme";
 import { Frog } from "@/components/frog";
 import { ConfirmModal } from "@/components/confirm-modal";
@@ -43,6 +48,7 @@ export function LoanDetailModal({
   onDeleteLoan,
   onEditBorrower,
 }: LoanDetailModalProps) {
+  const { t } = useLanguage();
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = React.useState(false);
 
   if (!loan) return null;
@@ -65,28 +71,7 @@ export function LoanDetailModal({
       : 100;
 
   // Due date calculation
-  let dueInfo: { text: string; tone: "overdue" | "due_today" | "upcoming" | "none" } = {
-    text: "No due date set",
-    tone: "none",
-  };
-  if (loan.due_date) {
-    const today = new Date(getLocalDateString()).getTime();
-    const due = new Date(loan.due_date).getTime();
-    const diffDays = Math.round((due - today) / (1000 * 60 * 60 * 24));
-    if (diffDays < 0) {
-      dueInfo = {
-        text: `${Math.abs(diffDays)} day${Math.abs(diffDays) === 1 ? "" : "s"} overdue`,
-        tone: "overdue",
-      };
-    } else if (diffDays === 0) {
-      dueInfo = { text: "Due today", tone: "due_today" };
-    } else {
-      dueInfo = {
-        text: `Due in ${diffDays} day${diffDays === 1 ? "" : "s"}`,
-        tone: "upcoming",
-      };
-    }
-  }
+  const dueInfo = formatDueStatus(loan.due_date, getLocalDateString(), "full");
   const isDueToday = !balance.isPaid && dueInfo.tone === "due_today";
 
   // Extract tag from notes if any
@@ -102,18 +87,18 @@ export function LoanDetailModal({
   const formatInterestTypeLabel = (type: string, rate: string | null) => {
     switch (type) {
       case "percentage_monthly":
-        return `${rate || "0"}% Monthly`;
+        return t("loanDetail.interestMonthly", { rate: rate || "0" });
       case "percentage_daily":
-        return `${rate || "0"}% Daily`;
+        return t("loanDetail.interestDaily", { rate: rate || "0" });
       case "percentage_weekly":
-        return `${rate || "0"}% Weekly`;
+        return t("loanDetail.interestWeekly", { rate: rate || "0" });
       case "percentage_flat":
-        return `${rate || "0"}% Flat Fee`;
+        return t("loanDetail.interestFlat", { rate: rate || "0" });
       case "fixed_amount":
-        return "Fixed Fee";
+        return t("loanDetail.interestFixed");
       case "none":
       default:
-        return "Zero Interest";
+        return t("loanDetail.interestNone");
     }
   };
 
@@ -142,11 +127,16 @@ export function LoanDetailModal({
               onPress={onClose}
               hitSlop={12}
               className="flex-row items-center gap-1.5 py-2 px-3 rounded-full bg-white/80 active:bg-white border border-border shadow-xs shrink-0"
-              accessibilityLabel="Back"
+              accessibilityLabel={t("common.back")}
             >
               <Ionicons name="arrow-back" size={18} color="#173D35" />
-              <Text className="text-forest-900 font-extrabold text-xs">
-                Back
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}
+                className="text-forest-900 font-extrabold text-xs"
+              >
+                {t("common.back")}
               </Text>
             </Pressable>
 
@@ -156,16 +146,16 @@ export function LoanDetailModal({
                   onPress={() => onEditBorrower(borrower)}
                   hitSlop={8}
                   className="flex-row items-center gap-1 py-2 px-3 rounded-full bg-white/80 border border-border active:bg-white shadow-xs"
-                  accessibilityLabel="Edit Borrower"
+                  accessibilityLabel={t("loanDetail.editBorrowerA11y")}
                 >
                   <Ionicons name="create-outline" size={14} color="#173D35" />
                   <Text
                     numberOfLines={1}
                     adjustsFontSizeToFit
-                    minimumFontScale={0.85}
+                    minimumFontScale={0.78}
                     className="text-xs font-extrabold text-forest-900"
                   >
-                    Edit
+                    {t("common.edit")}
                   </Text>
                 </Pressable>
               )}
@@ -174,11 +164,16 @@ export function LoanDetailModal({
                   onPress={confirmDelete}
                   hitSlop={8}
                   className="flex-row items-center gap-1 py-2 px-3 rounded-full bg-red-50 border border-red-200 active:bg-red-100 shrink-0"
-                  accessibilityLabel="Delete Loan"
+                  accessibilityLabel={t("loanDetail.deleteLoanA11y")}
                 >
                   <Ionicons name="trash-outline" size={14} color="#DC2626" />
-                  <Text numberOfLines={1} className="text-xs font-bold text-danger">
-                    Delete
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.78}
+                    className="text-xs font-bold text-danger"
+                  >
+                    {t("common.delete")}
                   </Text>
                 </Pressable>
               )}
@@ -204,12 +199,12 @@ export function LoanDetailModal({
                     numberOfLines={1}
                     className="text-base font-black text-ink shrink"
                   >
-                    {borrower?.name || "Unknown Borrower"}
+                    {borrower?.name || t("common.unknownBorrower")}
                   </Text>
                   {tag && (
                     <View className="px-1.5 py-0.5 rounded bg-mint/40 border border-border">
                       <Text className="text-[10px] font-bold text-forest-900">
-                        {tag}
+                        {formatBorrowerTag(tag)}
                       </Text>
                     </View>
                   )}
@@ -220,7 +215,7 @@ export function LoanDetailModal({
                 >
                   {[borrower?.phone, borrower?.address]
                     .filter(Boolean)
-                    .join(" · ") || "Borrower"}
+                    .join(" · ") || t("loanDetail.borrowerFallback")}
                 </Text>
               </View>
 
@@ -229,11 +224,18 @@ export function LoanDetailModal({
                   onPress={handleCall}
                   hitSlop={8}
                   className="min-h-[40px] py-2 px-3.5 rounded-xl bg-forest-900/10 border border-forest-900/20 flex-row items-center gap-1.5 active:bg-forest-900/20 shrink-0"
-                  accessibilityLabel={`Call ${borrower.phone}`}
+                  accessibilityLabel={t("loanDetail.callA11y", {
+                    phone: borrower.phone,
+                  })}
                 >
                   <Ionicons name="call" size={14} color={Colors.light.primaryDark} />
-                  <Text className="text-xs font-extrabold text-forest-900">
-                    Call
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.78}
+                    className="text-xs font-extrabold text-forest-900"
+                  >
+                    {t("loanDetail.call")}
                   </Text>
                 </Pressable>
               )}
@@ -260,7 +262,9 @@ export function LoanDetailModal({
                   minimumFontScale={0.85}
                   className="flex-1 min-w-0 text-xs font-bold text-slate uppercase tracking-wider"
                 >
-                  {balance.isPaid ? "Total Settled" : "Remaining Balance"}
+                  {balance.isPaid
+                    ? t("loanDetail.totalSettled")
+                    : t("loanDetail.remainingBalance")}
                 </Text>
                 {balance.isPaid ? (
                   <View
@@ -273,24 +277,29 @@ export function LoanDetailModal({
                       color={Colors.light.success}
                     />
                     <Text
+                      numberOfLines={1}
                       className="text-[11px] font-extrabold"
                       style={{ color: "#14532D" }}
                     >
-                      Settled
+                      {t("loanDetail.settled")}
                     </Text>
                   </View>
                 ) : balance.isOverdue ? (
                   <View
-                    className="px-2.5 py-1 rounded-full flex-row items-center gap-1 shrink-0"
+                    className="px-2.5 py-1 rounded-full flex-row items-center gap-1 shrink max-w-[50%]"
                     style={{ backgroundColor: "#FEE2E2" }}
                   >
                     <Ionicons
                       name="alert-circle"
                       size={12}
                       color={Colors.light.danger}
+                      style={{ flexShrink: 0 }}
                     />
                     <Text
-                      className="text-[11px] font-extrabold"
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.75}
+                      className="text-[11px] font-extrabold shrink"
                       style={{ color: "#991B1B" }}
                     >
                       {dueInfo.text}
@@ -298,16 +307,20 @@ export function LoanDetailModal({
                   </View>
                 ) : isDueToday ? (
                   <View
-                    className="px-2.5 py-1 rounded-full flex-row items-center gap-1 shrink-0"
+                    className="px-2.5 py-1 rounded-full flex-row items-center gap-1 shrink max-w-[50%]"
                     style={{ backgroundColor: "#FEF3C7" }}
                   >
                     <Ionicons
                       name="alarm-outline"
                       size={12}
                       color={Colors.light.warning}
+                      style={{ flexShrink: 0 }}
                     />
                     <Text
-                      className="text-[11px] font-extrabold"
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.75}
+                      className="text-[11px] font-extrabold shrink"
                       style={{ color: "#78350F" }}
                     >
                       {dueInfo.text}
@@ -315,15 +328,21 @@ export function LoanDetailModal({
                   </View>
                 ) : (
                   <View
-                    className="px-2.5 py-1 rounded-full flex-row items-center gap-1 shrink-0"
+                    className="px-2.5 py-1 rounded-full flex-row items-center gap-1 shrink max-w-[50%]"
                     style={{ backgroundColor: "#E7F6EC" }}
                   >
                     <Ionicons
                       name="time-outline"
                       size={12}
                       color={Colors.light.primaryDark}
+                      style={{ flexShrink: 0 }}
                     />
-                    <Text className="text-[11px] font-extrabold text-forest-900">
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.75}
+                      className="text-[11px] font-extrabold text-forest-900 shrink"
+                    >
                       {dueInfo.text}
                     </Text>
                   </View>
@@ -398,7 +417,7 @@ export function LoanDetailModal({
                         }}
                         className="text-xs font-semibold shrink-0"
                       >
-                        Paid:
+                        {t("loanDetail.paidLabel")}
                       </Text>
                       <Text
                         numberOfLines={1}
@@ -420,7 +439,7 @@ export function LoanDetailModal({
                       }}
                       className="text-xs font-extrabold shrink-0"
                     >
-                      {percentPaid}% Repaid
+                      {t("loanDetail.percentRepaid", { percent: percentPaid })}
                     </Text>
                   </View>
                 </View>
@@ -433,13 +452,13 @@ export function LoanDetailModal({
               className="rounded-2xl p-4 bg-white border"
             >
               <Text className="text-xs font-black text-forest-900 uppercase tracking-widest mb-3">
-                Loan Terms
+                {t("loanDetail.termsTitle")}
               </Text>
 
               <View className="gap-2.5">
                 <View className="flex-row justify-between items-center gap-3">
                   <Text className="text-xs text-slate font-medium shrink-0">
-                    Principal
+                    {t("loanDetail.principal")}
                   </Text>
                   <Text
                     numberOfLines={1}
@@ -454,7 +473,7 @@ export function LoanDetailModal({
 
                 <View className="flex-row justify-between items-center gap-3">
                   <Text className="text-xs text-slate font-medium shrink-0">
-                    Interest
+                    {t("loanDetail.interest")}
                   </Text>
                   <Text
                     numberOfLines={2}
@@ -471,7 +490,7 @@ export function LoanDetailModal({
 
                 <View className="flex-row justify-between items-center gap-3">
                   <Text className="text-xs text-slate font-medium shrink-0">
-                    Total Due
+                    {t("loanDetail.totalDue")}
                   </Text>
                   <Text
                     numberOfLines={1}
@@ -488,7 +507,7 @@ export function LoanDetailModal({
 
                 <View className="flex-row justify-between items-center gap-3">
                   <Text className="text-xs text-slate font-medium shrink-0">
-                    Date Lent
+                    {t("loanDetail.dateLent")}
                   </Text>
                   <Text className="flex-1 min-w-0 text-right text-xs font-bold text-ink">
                     {formatReadableDate(loan.loan_date)}
@@ -497,7 +516,7 @@ export function LoanDetailModal({
 
                 <View className="flex-row justify-between items-center gap-3">
                   <Text className="text-xs text-slate font-medium shrink-0">
-                    Due Date
+                    {t("loanDetail.dueDate")}
                   </Text>
                   <Text
                     className={`flex-1 min-w-0 text-right text-xs font-bold ${
@@ -536,7 +555,9 @@ export function LoanDetailModal({
                   numberOfLines={1}
                   className="flex-1 min-w-0 text-xs font-black text-forest-900 uppercase tracking-wider"
                 >
-                  Payment History ({loanPayments.length})
+                  {t("loanDetail.paymentHistoryTitle", {
+                    count: loanPayments.length,
+                  })}
                 </Text>
                 {loanPayments.length > 0 && (
                   <Text
@@ -546,7 +567,9 @@ export function LoanDetailModal({
                     style={{ fontVariant: ["tabular-nums"] }}
                     className="text-xs font-bold text-emerald-800 shrink max-w-[55%] text-right"
                   >
-                    Total: {formatPHP(balance.totalPaidMinor)}
+                    {t("loanDetail.paymentHistoryTotal", {
+                      amount: formatPHP(balance.totalPaidMinor),
+                    })}
                   </Text>
                 )}
               </View>
@@ -561,11 +584,10 @@ export function LoanDetailModal({
                     size={52}
                   />
                   <Text className="text-sm font-bold text-forest-900">
-                    No payments recorded yet
+                    {t("loanDetail.emptyPaymentsTitle")}
                   </Text>
                   <Text className="text-xs text-slate text-center max-w-[240px]">
-                    Tap Record Payment below whenever the borrower makes a
-                    partial or full payment.
+                    {t("loanDetail.emptyPaymentsBody")}
                   </Text>
                 </View>
               ) : (
@@ -616,7 +638,9 @@ export function LoanDetailModal({
 
                       <View className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 shrink-0">
                         <Text className="text-[10px] font-extrabold text-emerald-800">
-                          {p.sync_status === "synced" ? "Synced" : "Saved"}
+                          {p.sync_status === "synced"
+                            ? t("loanDetail.synced")
+                            : t("common.saved")}
                         </Text>
                       </View>
                     </View>
@@ -637,15 +661,25 @@ export function LoanDetailModal({
                 }}
               >
                 <Ionicons name="cash-outline" size={20} color="#FFFFFF" />
-                <Text className="text-white font-extrabold text-sm tracking-wide">
-                  Record Payment
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.78}
+                  className="text-white font-extrabold text-sm tracking-wide"
+                >
+                  {t("loanDetail.recordPayment")}
                 </Text>
               </Pressable>
             ) : (
               <View className="p-3.5 rounded-2xl bg-emerald-100 border border-emerald-300 flex-row items-center justify-center gap-2">
                 <Frog mood="celebrate" size={28} />
-                <Text className="text-emerald-900 font-extrabold text-xs">
-                  Loan Fully Paid
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                  className="shrink text-emerald-900 font-extrabold text-xs"
+                >
+                  {t("loanDetail.loanFullyPaid")}
                 </Text>
               </View>
             )}
@@ -654,9 +688,13 @@ export function LoanDetailModal({
           {/* Delete Confirmation Modal */}
           <ConfirmModal
             visible={isDeleteConfirmOpen}
-            title="Delete Loan?"
-            message={`Are you sure you want to delete this loan of ${formatPHP(loan.principal_minor)} for ${borrower?.name || "this debtor"}? This cannot be undone.`}
-            confirmText="Delete Loan"
+            title={t("loanDetail.deleteTitle")}
+            message={t("loanDetail.deleteMessage", {
+              amount: formatPHP(loan.principal_minor),
+              name: borrower?.name || t("loanDetail.thisBorrower"),
+            })}
+            cancelText={t("common.cancel")}
+            confirmText={t("loanDetail.deleteConfirm")}
             onCancel={() => setIsDeleteConfirmOpen(false)}
             onConfirm={() => {
               setIsDeleteConfirmOpen(false);

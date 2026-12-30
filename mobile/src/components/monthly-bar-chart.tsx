@@ -10,6 +10,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
 import { RollingNumber } from "@/components/rolling-number";
+import { useLanguage } from "@/i18n";
 
 export interface MonthlyChartPoint {
   monthKey: string; // "YYYY-MM"
@@ -50,6 +51,7 @@ interface AnimatedBarProps {
   hasSelection: boolean;
   index: number;
   label: string;
+  accessibilityLabel: string;
   onPress: () => void;
 }
 
@@ -62,6 +64,7 @@ function AnimatedBar({
   hasSelection,
   index,
   label,
+  accessibilityLabel,
   onPress,
 }: AnimatedBarProps) {
   const reducedMotion = useReducedMotion();
@@ -104,7 +107,7 @@ function AnimatedBar({
       onPress={onPress}
       className="flex-1 items-center active:opacity-80"
       accessibilityRole="button"
-      accessibilityLabel={`${label} bar`}
+      accessibilityLabel={accessibilityLabel}
     >
       <View
         className="w-full items-center justify-end"
@@ -142,6 +145,7 @@ export interface MonthlyBarChartProps {
 }
 
 export function MonthlyBarChart({ data }: MonthlyBarChartProps) {
+  const { t } = useLanguage();
   const [metric, setMetric] = useState<ChartMetric>("profit");
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
@@ -179,11 +183,16 @@ export function MonthlyBarChart({ data }: MonthlyBarChartProps) {
       {/* Header + Metric Toggle */}
       <View className="flex-row items-center justify-between gap-2">
         <View className="flex-1">
-          <Text className="text-base font-black text-forest-900">
-            Monthly Trend
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
+            className="text-base font-black text-forest-900"
+          >
+            {t("chart.title")}
           </Text>
           <Text className="text-xs text-slate font-medium">
-            Last {data.length} months • Tap a bar for details
+            {t("chart.subtitle", { count: data.length })}
           </Text>
         </View>
 
@@ -211,7 +220,7 @@ export function MonthlyBarChart({ data }: MonthlyBarChartProps) {
               isProfit ? "text-emerald-700" : "text-slate"
             }`}
           >
-            Tubo Nadawat
+            {t("chart.profitPill")}
           </Text>
         </Pressable>
 
@@ -228,7 +237,7 @@ export function MonthlyBarChart({ data }: MonthlyBarChartProps) {
               !isProfit ? "text-amber-700" : "text-slate"
             }`}
           >
-            Gihulam (Lent)
+            {t("chart.lentPill")}
           </Text>
         </Pressable>
       </View>
@@ -242,7 +251,7 @@ export function MonthlyBarChart({ data }: MonthlyBarChartProps) {
           >
             {selectedPoint
               ? `${selectedPoint.label} (${selectedPoint.monthKey})`
-              : `${data.length}-Month Total`}
+              : t("chart.monthTotal", { count: data.length })}
           </Text>
           <RollingNumber
             value={headlineMinor}
@@ -259,11 +268,19 @@ export function MonthlyBarChart({ data }: MonthlyBarChartProps) {
             onPress={() => setSelectedIndex(null)}
             className="px-2.5 py-1 rounded-full bg-slate-100 active:opacity-75 shrink-0"
           >
-            <Text className="text-[11px] font-bold text-slate">Show total</Text>
+            <Text
+              numberOfLines={1}
+              className="text-[11px] font-bold text-slate"
+            >
+              {t("chart.showTotal")}
+            </Text>
           </Pressable>
         ) : (
-          <Text className="text-[11px] font-semibold text-slate-400 shrink-0">
-            Peak: {formatCompactPHP(maxMinor)}
+          <Text
+            numberOfLines={1}
+            className="text-[11px] font-semibold text-slate-400 shrink-0"
+          >
+            {t("chart.peak", { amount: formatCompactPHP(maxMinor) })}
           </Text>
         )}
       </View>
@@ -294,6 +311,7 @@ export function MonthlyBarChart({ data }: MonthlyBarChartProps) {
                 hasSelection={selectedIndex !== null}
                 index={idx}
                 label={point.label}
+                accessibilityLabel={t("chart.barA11y", { label: point.label })}
                 onPress={() =>
                   setSelectedIndex((prev) => (prev === idx ? null : idx))
                 }

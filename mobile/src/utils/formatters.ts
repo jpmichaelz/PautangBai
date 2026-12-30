@@ -31,7 +31,8 @@ export function getInitials(name?: string): string {
 
 export function formatShortDate(dateStr?: string | null): string {
   if (!dateStr) return "";
-  const d = parseLocalDate(dateStr);
+  const dateOnly = dateStr.trim().split(/[T ]/)[0];
+  const d = parseLocalDate(dateOnly);
   if (isNaN(d.getTime())) return dateStr;
   const currentYear = new Date().getFullYear();
   const month = SHORT_MONTHS[d.getMonth()];
@@ -43,7 +44,8 @@ export function formatShortDate(dateStr?: string | null): string {
 
 export function formatReadableDate(dateStr?: string | null): string {
   if (!dateStr) return t("common.noDueDate");
-  const d = parseLocalDate(dateStr);
+  const dateOnly = dateStr.trim().split(/[T ]/)[0];
+  const d = parseLocalDate(dateOnly);
   if (isNaN(d.getTime())) return dateStr;
   return `${SHORT_MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
 }
