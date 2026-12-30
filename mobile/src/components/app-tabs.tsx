@@ -639,23 +639,23 @@ function ImpeccableFloatingScoopedTabBar({
               <AnimatedPressable
                 variant="button"
                 onPress={() => handleAction("new_loan")}
-                className="flex-row items-center gap-3 bg-forest px-6 py-3 rounded-full border border-forest shadow-lg"
+                className="flex-row items-center gap-3 bg-white px-6 py-3 rounded-full border border-border/80 shadow-lg"
                 style={{
-                  elevation: 10,
+                  elevation: 8,
                   shadowColor: "#173D35",
-                  shadowOffset: { width: 0, height: 5 },
-                  shadowOpacity: 0.24,
-                  shadowRadius: 12,
+                  shadowOffset: { width: 0, height: 4 },
+                  shadowOpacity: 0.14,
+                  shadowRadius: 10,
                 }}
               >
-                <View className="w-8 h-8 rounded-full bg-mint/20 items-center justify-center">
+                <View className="w-8 h-8 rounded-full bg-forest/10 items-center justify-center">
                   <MaterialCommunityIcons
                     name="cash-plus"
                     size={20}
-                    color="#A8DCC5"
+                    color="#173D35"
                   />
                 </View>
-                <Text className="text-[15px] font-bold text-white text-center">
+                <Text className="text-[15px] font-semibold text-forest text-center">
                   Add Utang Record
                 </Text>
               </AnimatedPressable>
