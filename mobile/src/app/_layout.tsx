@@ -27,6 +27,7 @@ import { FrogConfirmationHost } from "@/components/frog-confirmation";
 import { DATABASE_NAME, migrateDbIfNeeded } from "@/database/migrate";
 import { useAutoSync } from "@/services/sync/useAutoSync";
 import { AuthProvider, useAuth } from "@/contexts/auth-context";
+import { LanguageProvider, useLanguage } from "@/i18n/language-context";
 import { Colors } from "@/constants/theme";
 import LoginScreen from "./login";
 import RegisterScreen from "./register";
@@ -78,6 +79,7 @@ SplashScreen.preventAutoHideAsync();
 
 function AppNavigation() {
   const { canAccessApp, isLoading } = useAuth();
+  const { isReady: isLanguageReady } = useLanguage();
   const db = useSQLiteContext();
   useAutoSync(db);
 
@@ -85,12 +87,12 @@ function AppNavigation() {
   const [direction, setDirection] = useState<"forward" | "backward">("forward");
 
   useEffect(() => {
-    if (!isLoading) {
+    if (!isLoading && isLanguageReady) {
       SplashScreen.hideAsync().catch(() => {});
     }
-  }, [isLoading]);
+  }, [isLoading, isLanguageReady]);
 
-  if (isLoading) {
+  if (isLoading || !isLanguageReady) {
     return null;
   }
 
@@ -154,11 +156,13 @@ export default function TabLayout() {
       <StatusBar hidden />
       <NavigationBar hidden />
       <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDbIfNeeded}>
-        <AuthProvider>
-          <AppNavigation />
-          <NetworkNotifications />
-          <FrogConfirmationHost />
-        </AuthProvider>
+        <LanguageProvider>
+          <AuthProvider>
+            <AppNavigation />
+            <NetworkNotifications />
+            <FrogConfirmationHost />
+          </AuthProvider>
+        </LanguageProvider>
       </SQLiteProvider>
     </ThemeProvider>
   );

@@ -8,6 +8,8 @@ import {
   cancelAllAppNotifications,
   reconcileNotifications,
 } from "@/services/notifications/notificationService";
+import { syncStateHelper } from "@/services/sync/syncService";
+import type { LanguageCode } from "@/i18n/types";
 
 export interface BackupPayload {
   borrowers: Record<string, any>[];
@@ -261,4 +263,22 @@ export async function clearLocalDatabase(db: SQLiteDatabase): Promise<void> {
     DELETE FROM sync_queue;
     DELETE FROM sync_state WHERE key NOT LIKE 'pref_%';
   `);
+}
+
+export const LANGUAGE_PREF_KEY = "pref_language";
+
+const VALID_LANGUAGES = new Set<string>(["en", "ceb", "fil"]);
+
+export async function getLanguagePreference(
+  db: SQLiteDatabase,
+): Promise<LanguageCode> {
+  const raw = await syncStateHelper.get(db, LANGUAGE_PREF_KEY);
+  return raw && VALID_LANGUAGES.has(raw) ? (raw as LanguageCode) : "en";
+}
+
+export async function saveLanguagePreference(
+  db: SQLiteDatabase,
+  language: LanguageCode,
+): Promise<void> {
+  await syncStateHelper.set(db, LANGUAGE_PREF_KEY, language);
 }
