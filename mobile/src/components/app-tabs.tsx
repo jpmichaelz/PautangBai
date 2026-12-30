@@ -616,7 +616,7 @@ function ImpeccableFloatingScoopedTabBar({
             <AnimatedPressable
               variant="button"
               onPress={() => handleAction("new_borrower")}
-              className="flex-row items-center gap-3 bg-white px-6 py-3 rounded-full border border-border/80 shadow-lg"
+              className="w-[228px] flex-row items-center gap-3 bg-white px-4 py-3 rounded-full border border-border/80 shadow-lg"
               style={{
                 elevation: 8,
                 shadowColor: "#173D35",
@@ -625,10 +625,13 @@ function ImpeccableFloatingScoopedTabBar({
                 shadowRadius: 10,
               }}
             >
-              <View className="w-8 h-8 rounded-full bg-forest/10 items-center justify-center">
+              <View className="w-8 h-8 rounded-full bg-forest/10 items-center justify-center shrink-0">
                 <Ionicons name="person-add" size={18} color="#173D35" />
               </View>
-              <Text className="text-[15px] font-semibold text-forest text-center">
+              <Text
+                numberOfLines={1}
+                className="flex-1 text-[15px] font-semibold text-forest"
+              >
                 Add Borrower
               </Text>
             </AnimatedPressable>
@@ -639,7 +642,7 @@ function ImpeccableFloatingScoopedTabBar({
               <AnimatedPressable
                 variant="button"
                 onPress={() => handleAction("new_loan")}
-                className="flex-row items-center gap-3 bg-white px-6 py-3 rounded-full border border-border/80 shadow-lg"
+                className="w-[228px] flex-row items-center gap-3 bg-white px-4 py-3 rounded-full border border-border/80 shadow-lg"
                 style={{
                   elevation: 8,
                   shadowColor: "#173D35",
@@ -648,14 +651,17 @@ function ImpeccableFloatingScoopedTabBar({
                   shadowRadius: 10,
                 }}
               >
-                <View className="w-8 h-8 rounded-full bg-forest/10 items-center justify-center">
+                <View className="w-8 h-8 rounded-full bg-forest/10 items-center justify-center shrink-0">
                   <MaterialCommunityIcons
                     name="cash-plus"
                     size={20}
                     color="#173D35"
                   />
                 </View>
-                <Text className="text-[15px] font-semibold text-forest text-center">
+                <Text
+                  numberOfLines={1}
+                  className="flex-1 text-[15px] font-semibold text-forest"
+                >
                   Add Utang Record
                 </Text>
               </AnimatedPressable>
@@ -676,7 +682,7 @@ function ImpeccableFloatingScoopedTabBar({
                   router.navigate("/settings");
                 }
               }}
-              className="flex-row items-center gap-3 bg-white px-6 py-3 rounded-full border border-border/80 shadow-lg"
+              className="w-[228px] flex-row items-center gap-3 bg-white px-4 py-3 rounded-full border border-border/80 shadow-lg"
               style={{
                 elevation: 8,
                 shadowColor: "#173D35",
@@ -685,10 +691,13 @@ function ImpeccableFloatingScoopedTabBar({
                 shadowRadius: 10,
               }}
             >
-              <View className="w-8 h-8 rounded-full bg-forest/10 items-center justify-center">
+              <View className="w-8 h-8 rounded-full bg-forest/10 items-center justify-center shrink-0">
                 <Ionicons name="settings-outline" size={18} color="#173D35" />
               </View>
-              <Text className="text-[15px] font-semibold text-forest text-center">
+              <Text
+                numberOfLines={1}
+                className="flex-1 text-[15px] font-semibold text-forest"
+              >
                 Settings
               </Text>
             </AnimatedPressable>
@@ -824,11 +833,7 @@ function ImpeccableFloatingScoopedTabBar({
                   fabClosedIconStyle,
                 ]}
               >
-                <MaterialCommunityIcons
-                  name="cash-plus"
-                  size={30}
-                  color="#FFFFFF"
-                />
+                <Ionicons name="add" size={32} color="#FFFFFF" />
               </Animated.View>
               <Animated.View
                 style={[
