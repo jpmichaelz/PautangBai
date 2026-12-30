@@ -24,6 +24,7 @@ import {
 import { Colors } from "@/constants/theme";
 import { Frog } from "@/components/frog";
 import { LoanDetailModal, PaymentFormModal } from "@/components/forms";
+import { useLanguage } from "@/i18n";
 import { enforceImmersiveSystemBars } from "@/utils/system-bars";
 import { useFocusEffect, useRouter, useNavigation } from "expo-router";
 import DashboardBg from "@/assets/images/DASHBOARD_BG.svg";
@@ -35,15 +36,15 @@ interface ActivityItem {
   id: string;
   type: "loan" | "payment";
   date: string;
-  borrowerName: string;
+  borrowerName: string | null;
   borrower?: Borrower;
   amountMinor: number;
-  subtitle: string;
   rawPayment?: Payment;
   rawLoan?: Loan;
 }
 
 export default function ActivityScreen() {
+  const { t } = useLanguage();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const router = useRouter();
@@ -87,17 +88,14 @@ export default function ActivityScreen() {
 
       loans.forEach((l) => {
         const borrower = borrowerMap.get(l.borrower_id);
-        const borrowerName = borrower?.name || "Unknown Borrower";
-        const feeDesc = formatInterestBadge(l);
 
         items.push({
           id: "act_l_" + l.id,
           type: "loan",
           date: l.loan_date,
-          borrowerName,
+          borrowerName: borrower?.name || null,
           borrower,
           amountMinor: l.principal_minor,
-          subtitle: `New Loan • ${feeDesc}`,
           rawLoan: l,
         });
       });
@@ -105,17 +103,14 @@ export default function ActivityScreen() {
       payments.forEach((p) => {
         const loan = loanMap.get(p.loan_id);
         const borrower = loan ? borrowerMap.get(loan.borrower_id) : undefined;
-        const borrowerName = borrower?.name || "Unknown Borrower";
-        const method = p.payment_method ? ` • ${p.payment_method}` : "";
 
         items.push({
           id: "act_p_" + p.id,
           type: "payment",
           date: p.payment_date,
-          borrowerName,
+          borrowerName: borrower?.name || null,
           borrower,
           amountMinor: p.amount_minor,
-          subtitle: `Payment Received${method}`,
           rawPayment: p,
           rawLoan: loan,
         });
@@ -158,6 +153,24 @@ export default function ActivityScreen() {
     }
   };
 
+  const getDisplayBorrowerName = (item: ActivityItem) =>
+    item.borrowerName || t("common.unknownBorrower");
+
+  const getDisplaySubtitle = (item: ActivityItem) => {
+    if (item.type === "loan") {
+      return item.rawLoan
+        ? t("activity.newLoanSubtitle", {
+            fee: formatInterestBadge(item.rawLoan),
+          })
+        : t("activity.loanReleased");
+    }
+    return item.rawPayment?.payment_method
+      ? t("activity.paymentReceivedMethod", {
+          method: item.rawPayment.payment_method,
+        })
+      : t("activity.paymentReceived");
+  };
+
   const renderAllocationDetails = (payment?: Payment) => {
     if (!payment?.allocation_json) return null;
     try {
@@ -171,7 +184,7 @@ export default function ActivityScreen() {
               minimumFontScale={0.8}
               className="text-[10px] font-bold text-slate uppercase tracking-wider"
             >
-              Applied to Principal
+              {t("activity.appliedToPrincipal")}
             </Text>
             <Text
               numberOfLines={1}
@@ -191,7 +204,7 @@ export default function ActivityScreen() {
               minimumFontScale={0.8}
               className="text-[10px] font-bold text-slate uppercase tracking-wider"
             >
-              Applied to Interest
+              {t("activity.appliedToInterest")}
             </Text>
             <Text
               numberOfLines={1}
@@ -248,15 +261,25 @@ export default function ActivityScreen() {
               hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
               className="w-10 h-10 rounded-full bg-white border border-border items-center justify-center active:opacity-75 shadow-xs"
               accessibilityRole="button"
-              accessibilityLabel="Settings"
+              accessibilityLabel={t("common.settings")}
             >
               <Ionicons name="settings-outline" size={19} color="#173D35" />
             </Pressable>
 
-            <View className="flex-row items-center px-2.5 py-1 rounded-full bg-emerald-100 gap-1.5">
+            <View className="flex-row items-center px-2.5 py-1 rounded-full bg-emerald-100 gap-1.5 shrink max-w-[44%]">
               <Ionicons name="receipt-outline" size={14} color="#065F46" />
-              <Text className="text-xs font-bold text-emerald-800">
-                {activities.length} Records
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                className="shrink text-xs font-bold text-emerald-800"
+              >
+                {t(
+                  activities.length === 1
+                    ? "activity.recordOne"
+                    : "activity.recordMany",
+                  { count: activities.length },
+                )}
               </Text>
             </View>
           </View>
@@ -272,10 +295,10 @@ export default function ActivityScreen() {
                 <View className="flex-row items-center justify-between mb-3.5">
                   <View className="flex-1">
                     <Text className="text-white text-2xl font-black tracking-tight">
-                      Activity
+                      {t("activity.title")}
                     </Text>
                     <Text className="text-mint/80 text-xs font-medium mt-1">
-                      Audit trail of loans & payments
+                      {t("activity.subtitle")}
                     </Text>
                   </View>
                   <Frog mood="payment" size={56} />
@@ -283,8 +306,13 @@ export default function ActivityScreen() {
 
                 <View className="flex-row items-center pt-3.5 border-t border-white/15">
                   <View className="flex-1 min-w-0">
-                    <Text className="text-mint/80 text-xs font-semibold">
-                      Total Collected
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.75}
+                      className="text-mint/80 text-xs font-semibold"
+                    >
+                      {t("activity.totalCollected")}
                     </Text>
                     <Text
                       numberOfLines={1}
@@ -299,7 +327,7 @@ export default function ActivityScreen() {
                   <View className="w-px h-8 bg-white/15 mx-2.5" />
                   <View className="shrink-0">
                     <Text className="text-mint/80 text-xs font-semibold">
-                      Payments
+                      {t("activity.payments")}
                     </Text>
                     <Text
                       style={{ fontVariant: ["tabular-nums"] }}
@@ -311,7 +339,7 @@ export default function ActivityScreen() {
                   <View className="w-px h-8 bg-white/15 mx-2.5" />
                   <View className="shrink-0">
                     <Text className="text-mint/80 text-xs font-semibold">
-                      Loans
+                      {t("activity.loans")}
                     </Text>
                     <Text
                       style={{ fontVariant: ["tabular-nums"] }}
@@ -331,9 +359,22 @@ export default function ActivityScreen() {
               >
                 {(
                   [
-                    { key: "all", label: `All (${activities.length})` },
-                    { key: "payment", label: `Payments (${paymentsCount})` },
-                    { key: "loan", label: `Loans (${loansCount})` },
+                    {
+                      key: "all",
+                      label: t("activity.filterAll", {
+                        count: activities.length,
+                      }),
+                    },
+                    {
+                      key: "payment",
+                      label: t("activity.filterPayments", {
+                        count: paymentsCount,
+                      }),
+                    },
+                    {
+                      key: "loan",
+                      label: t("activity.filterLoans", { count: loansCount }),
+                    },
                   ] as const
                 ).map((chip) => {
                   const isSelected = filterType === chip.key;
@@ -397,11 +438,10 @@ export default function ActivityScreen() {
                 <Frog mood="empty" size={120} />
               </View>
               <Text className="text-base font-bold text-forest-900 mb-1">
-                No activity yet
+                {t("activity.emptyTitle")}
               </Text>
               <Text className="text-xs text-slate text-center leading-5 max-w-[260px]">
-                When you record a loan or payment, the transaction history will
-                appear here.
+                {t("activity.emptyBody")}
               </Text>
             </View>
           }
@@ -433,13 +473,13 @@ export default function ActivityScreen() {
                     numberOfLines={1}
                     className="text-base font-extrabold text-ink"
                   >
-                    {item.borrowerName}
+                    {getDisplayBorrowerName(item)}
                   </Text>
                   <Text
                     numberOfLines={1}
                     className="text-xs text-slate font-medium mt-0.5"
                   >
-                    {item.subtitle}
+                    {getDisplaySubtitle(item)}
                   </Text>
                   <Text className="text-[11px] text-slate/80 font-medium mt-0.5">
                     {formatReadableDate(item.date)}
@@ -461,7 +501,7 @@ export default function ActivityScreen() {
                   </Text>
                   <View className="flex-row items-center gap-0.5 mt-1">
                     <Text className="text-[11px] font-bold text-slate">
-                      Receipt
+                      {t("activity.receipt")}
                     </Text>
                     <Ionicons
                       name="chevron-forward"
@@ -505,12 +545,15 @@ export default function ActivityScreen() {
                         numberOfLines={1}
                         className="text-lg font-extrabold text-ink"
                       >
-                        {selectedActivity.borrowerName}
+                        {getDisplayBorrowerName(selectedActivity)}
                       </Text>
                       <Text className="text-xs text-slate font-medium mt-0.5">
                         {formatReadableDate(selectedActivity.date)}
                         {selectedActivity.rawPayment?.payment_method
-                          ? ` · via ${selectedActivity.rawPayment.payment_method}`
+                          ? ` · ${t("activity.viaMethod", {
+                              method:
+                                selectedActivity.rawPayment.payment_method,
+                            })}`
                           : ""}
                       </Text>
                     </View>
@@ -529,7 +572,7 @@ export default function ActivityScreen() {
                           className="text-[11px] font-extrabold"
                           style={{ color: "#14532D" }}
                         >
-                          Payment
+                          {t("activity.payment")}
                         </Text>
                       </View>
                     ) : (
@@ -546,7 +589,7 @@ export default function ActivityScreen() {
                           className="text-[11px] font-extrabold"
                           style={{ color: "#78350F" }}
                         >
-                          Loan Released
+                          {t("activity.loanReleased")}
                         </Text>
                       </View>
                     )}
@@ -570,8 +613,8 @@ export default function ActivityScreen() {
                           style={{ color: "#4A6157" }}
                         >
                           {selectedActivity.type === "payment"
-                            ? "Amount Received"
-                            : "Principal Released"}
+                            ? t("activity.amountReceived")
+                            : t("activity.principalReleased")}
                         </Text>
 
                         {/* Sync or Interest Badge */}
@@ -593,8 +636,8 @@ export default function ActivityScreen() {
                             >
                               {selectedActivity.rawPayment?.sync_status ===
                               "synced"
-                                ? "Synced"
-                                : "Saved on device"}
+                                ? t("activity.synced")
+                                : t("activity.savedOnDevice")}
                             </Text>
                           </View>
                         ) : selectedActivity.rawLoan ? (
@@ -639,7 +682,7 @@ export default function ActivityScreen() {
                             className="text-[10px] font-bold uppercase tracking-wider"
                             style={{ color: "#4A6157" }}
                           >
-                            Interest / Fee
+                            {t("activity.interestFee")}
                           </Text>
                           <Text
                             numberOfLines={1}
@@ -663,7 +706,7 @@ export default function ActivityScreen() {
                             className="text-[10px] font-bold uppercase tracking-wider"
                             style={{ color: "#4A6157" }}
                           >
-                            Due Date
+                            {t("activity.dueDate")}
                           </Text>
                           <Text
                             numberOfLines={1}
@@ -705,7 +748,7 @@ export default function ActivityScreen() {
                       className="flex-1 min-h-[48px] py-3 rounded-xl border bg-white items-center justify-center active:bg-slate-50"
                     >
                       <Text className="text-sm font-extrabold text-forest-900">
-                        Close
+                        {t("common.close")}
                       </Text>
                     </Pressable>
 
@@ -724,10 +767,10 @@ export default function ActivityScreen() {
                         <Text
                           numberOfLines={1}
                           adjustsFontSizeToFit
-                          minimumFontScale={0.85}
+                          minimumFontScale={0.75}
                           className="shrink text-sm font-extrabold text-white"
                         >
-                          View Full Loan
+                          {t("activity.viewFullLoan")}
                         </Text>
                         <Ionicons
                           name="arrow-forward"

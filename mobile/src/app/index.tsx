@@ -28,8 +28,10 @@ import { calculateLoanBalance } from "@/services/balance/calculateBalance";
 import {
   getLocalDateString,
   getDueDateBucket,
+  diffCalendarDays,
   parseLocalDate,
 } from "@/services/date/dateUtils";
+import { useLanguage } from "@/i18n";
 import { Frog } from "@/components/frog";
 import { RollingNumber } from "@/components/rolling-number";
 import { useIsOnline } from "@/hooks/use-network-state";
@@ -43,19 +45,24 @@ import {
 import { Colors } from "@/constants/theme";
 import DashboardBg from "@/assets/images/DASHBOARD_BG.svg";
 import PautangBaiLogo from "@/assets/images/PAUTANGBAI_LOGO.svg";
-import { formatShortDate } from "@/utils/formatters";
+import { formatShortDate, formatOverdueDays } from "@/utils/formatters";
 
 type ScheduleFilter = "all" | "due_today" | "due_this_week" | "overdue";
 
-function formatOverdueDays(dueDateStr: string | null, todayStr: string): string {
+function formatOverdueDaysEn(dueDateStr: string | null, todayStr: string): string {
   if (!dueDateStr) return "Overdue";
-  const today = parseLocalDate(todayStr).getTime();
-  const due = parseLocalDate(dueDateStr).getTime();
-  const diffDays = Math.round((today - due) / (1000 * 60 * 60 * 24));
+  if (
+    isNaN(parseLocalDate(dueDateStr).getTime()) ||
+    isNaN(parseLocalDate(todayStr).getTime())
+  ) {
+    return "Overdue";
+  }
+  const diffDays = diffCalendarDays(dueDateStr, todayStr);
   return diffDays > 0 ? `${diffDays}d overdue` : "Overdue";
 }
 
 export default function HomeScreen() {
+  const { t } = useLanguage();
   const insets = useSafeAreaInsets();
   const isOnline = useIsOnline();
   const navigation = useNavigation<any>();
@@ -258,9 +265,10 @@ export default function HomeScreen() {
         id: `loan_${l.id}`,
         type: "loan" as const,
         date: l.loan_date,
-        borrowerName: borrowerMap.get(l.borrower_id)?.name || "Unknown Borrower",
+        borrowerName:
+          borrowerMap.get(l.borrower_id)?.name || t("common.unknownBorrower"),
         amountMinor: l.principal_minor,
-        subtitle: "Loan Released",
+        subtitle: t("home.loanReleased"),
         createdAt: l.created_at || l.loan_date,
       })),
       ...payments
@@ -272,9 +280,9 @@ export default function HomeScreen() {
             id: `pay_${p.id}`,
             type: "payment" as const,
             date: p.payment_date,
-            borrowerName: borrower?.name || "Unknown Borrower",
+            borrowerName: borrower?.name || t("common.unknownBorrower"),
             amountMinor: p.amount_minor,
-            subtitle: `Payment${p.payment_method ? ` • ${p.payment_method}` : ""}`,
+            subtitle: `${t("home.payment")}${p.payment_method ? ` • ${p.payment_method}` : ""}`,
             createdAt: p.created_at || p.payment_date,
           };
         }),
@@ -287,7 +295,7 @@ export default function HomeScreen() {
         return b.createdAt.localeCompare(a.createdAt);
       })
       .slice(0, 5);
-  }, [loans, payments, loanMap, borrowerMap]);
+  }, [loans, payments, loanMap, borrowerMap, t]);
 
   const handleOpenDetailModal = useCallback((loan: Loan) => {
     setSelectedLoanForDetail(loan);
@@ -312,12 +320,20 @@ export default function HomeScreen() {
     count: number;
     isAlert?: boolean;
   }[] = [
-    { key: "all", label: "All Active", count: activeLoansWithBuckets.length },
-    { key: "due_today", label: "Due Today", count: dueTodayCount },
-    { key: "due_this_week", label: "This Week", count: dueThisWeekCount },
+    {
+      key: "all",
+      label: t("home.filterAllActive"),
+      count: activeLoansWithBuckets.length,
+    },
+    { key: "due_today", label: t("home.filterDueToday"), count: dueTodayCount },
+    {
+      key: "due_this_week",
+      label: t("home.filterThisWeek"),
+      count: dueThisWeekCount,
+    },
     {
       key: "overdue",
-      label: "Overdue",
+      label: t("home.filterOverdue"),
       count: overdueCount,
       isAlert: overdueCount > 0,
     },
@@ -341,7 +357,7 @@ export default function HomeScreen() {
               <View className="flex-row items-center px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 gap-1">
                 <View className="w-1.5 h-1.5 rounded-full bg-amber-600" />
                 <Text className="text-[10px] font-extrabold text-amber-900">
-                  Offline
+                  {t("common.offline")}
                 </Text>
               </View>
             )}
@@ -382,7 +398,7 @@ export default function HomeScreen() {
               hitSlop={6}
               className="w-10 h-10 rounded-full bg-white border border-border items-center justify-center active:opacity-75 shadow-xs"
               accessibilityRole="button"
-              accessibilityLabel="Settings"
+              accessibilityLabel={t("common.settings")}
             >
               <Ionicons
                 name="settings-outline"
@@ -462,7 +478,7 @@ export default function HomeScreen() {
                   numberOfLines={1}
                   className="flex-1 min-w-0 text-mint/85 text-xs font-semibold"
                 >
-                  Outstanding Balance
+                  {t("home.outstandingBalance")}
                 </Text>
 
                 {overdueLoansCount > 0 ? (
@@ -470,31 +486,44 @@ export default function HomeScreen() {
                     onPress={() => setScheduleFilter("overdue")}
                     hitSlop={6}
                     accessibilityRole="button"
-                    accessibilityLabel={`Filter ${overdueLoansCount} overdue loans`}
-                    className="px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 flex-row items-center gap-1.5 active:opacity-80 shrink-0"
+                    accessibilityLabel={t("home.filterOverdueA11y", {
+                      count: overdueLoansCount,
+                    })}
+                    className="px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 flex-row items-center gap-1.5 active:opacity-80 shrink max-w-[56%]"
                   >
-                    <View className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                    <View className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
                     <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.75}
                       style={{ fontVariant: ["tabular-nums"] }}
-                      className="text-[11px] font-bold text-amber-300"
+                      className="shrink text-[11px] font-bold text-amber-300"
                     >
-                      {overdueLoansCount} overdue
+                      {t("home.overdueCount", { count: overdueLoansCount })}
                     </Text>
                     <Ionicons
                       name="chevron-forward"
                       size={12}
                       color="#FCD34D"
+                      style={{ flexShrink: 0 }}
                     />
                   </Pressable>
                 ) : (
-                  <View className="px-2.5 py-1 rounded-full bg-white/10 border border-white/15 flex-row items-center gap-1.5 shrink-0">
-                    <View className="w-1.5 h-1.5 rounded-full bg-frog" />
+                  <View className="px-2.5 py-1 rounded-full bg-white/10 border border-white/15 flex-row items-center gap-1.5 shrink max-w-[56%]">
+                    <View className="w-1.5 h-1.5 rounded-full bg-frog shrink-0" />
                     <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.75}
                       style={{ fontVariant: ["tabular-nums"] }}
-                      className="text-[11px] font-bold text-mint"
+                      className="shrink text-[11px] font-bold text-mint"
                     >
-                      {activeLoansWithBuckets.length} active{" "}
-                      {activeLoansWithBuckets.length === 1 ? "loan" : "loans"}
+                      {t(
+                        activeLoansWithBuckets.length === 1
+                          ? "home.activeLoanOne"
+                          : "home.activeLoanMany",
+                        { count: activeLoansWithBuckets.length },
+                      )}
                     </Text>
                   </View>
                 )}
@@ -509,8 +538,12 @@ export default function HomeScreen() {
                   />
                   {overdueLoansCount > 0 && (
                     <Text className="text-mint/75 text-xs font-medium mt-0.5">
-                      Across {activeLoansWithBuckets.length} active{" "}
-                      {activeLoansWithBuckets.length === 1 ? "loan" : "loans"}
+                      {t(
+                        activeLoansWithBuckets.length === 1
+                          ? "home.acrossActiveOne"
+                          : "home.acrossActiveMany",
+                        { count: activeLoansWithBuckets.length },
+                      )}
                     </Text>
                   )}
                 </View>
@@ -522,8 +555,13 @@ export default function HomeScreen() {
               {/* Bottom Strip: Total Lent vs Total Collected */}
               <View className="flex-row pt-3 border-t border-white/15">
                 <View className="flex-1 min-w-0">
-                  <Text className="text-mint/80 text-[11px] font-semibold mb-0.5">
-                    Total Lent
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.78}
+                    className="text-mint/80 text-[11px] font-semibold mb-0.5"
+                  >
+                    {t("home.totalLent")}
                   </Text>
                   <RollingNumber
                     value={totalLentMinor}
@@ -532,8 +570,13 @@ export default function HomeScreen() {
                 </View>
                 <View className="w-px bg-white/15 mx-3" />
                 <View className="flex-1 min-w-0">
-                  <Text className="text-mint/80 text-[11px] font-semibold mb-0.5">
-                    Total Collected
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.78}
+                    className="text-mint/80 text-[11px] font-semibold mb-0.5"
+                  >
+                    {t("home.totalCollected")}
                   </Text>
                   <RollingNumber
                     value={totalCollectedMinor}
@@ -558,7 +601,7 @@ export default function HomeScreen() {
                 setIsLoanModalVisible(true);
               }}
               accessibilityRole="button"
-              accessibilityLabel="New Loan"
+              accessibilityLabel={t("home.newLoan")}
             >
               <Ionicons
                 name="add-circle"
@@ -568,10 +611,10 @@ export default function HomeScreen() {
               <Text
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                minimumFontScale={0.85}
+                minimumFontScale={0.75}
                 className="shrink text-white font-extrabold text-sm"
               >
-                New Loan
+                {t("home.newLoan")}
               </Text>
             </Pressable>
 
@@ -583,7 +626,7 @@ export default function HomeScreen() {
                 setIsBorrowerModalVisible(true);
               }}
               accessibilityRole="button"
-              accessibilityLabel="New Borrower"
+              accessibilityLabel={t("home.newBorrower")}
             >
               <Ionicons
                 name="person-add"
@@ -593,23 +636,23 @@ export default function HomeScreen() {
               <Text
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                minimumFontScale={0.85}
+                minimumFontScale={0.75}
                 className="shrink text-forest-900 font-extrabold text-sm"
               >
-                New Borrower
+                {t("home.newBorrower")}
               </Text>
             </Pressable>
           </View>
 
-          {/* Collection Schedule ("Kobra Schedule") */}
+          {/* Collection Schedule */}
           <View className="gap-2.5">
             <View className="flex-row justify-between items-center gap-2">
               <View className="flex-1 min-w-0">
                 <Text className="text-lg font-black text-forest-900">
-                  Kobra Schedule
+                  {t("home.scheduleTitle")}
                 </Text>
                 <Text className="text-xs text-slate font-medium">
-                  Upcoming & overdue collections
+                  {t("home.scheduleSubtitle")}
                 </Text>
               </View>
 
@@ -623,7 +666,7 @@ export default function HomeScreen() {
                     numberOfLines={1}
                     className="text-[11px] font-bold text-forest-900"
                   >
-                    Show All
+                    {t("home.showAll")}
                   </Text>
                 </Pressable>
               )}
@@ -733,17 +776,17 @@ export default function HomeScreen() {
                 />
                 <Text className="text-sm font-extrabold text-forest-900">
                   {scheduleFilter === "overdue"
-                    ? "Walay Overdue, Bai!"
+                    ? t("home.emptyOverdueTitle")
                     : scheduleFilter === "due_today"
-                      ? "Walay Kobrahonon Karon"
+                      ? t("home.emptyDueTodayTitle")
                       : scheduleFilter === "due_this_week"
-                        ? "Walay Due Karong Semanaha"
-                        : "Walay Active Loans"}
+                        ? t("home.emptyDueWeekTitle")
+                        : t("home.emptyAllTitle")}
                 </Text>
                 <Text className="text-xs text-slate text-center">
                   {scheduleFilter === "all"
-                    ? "No active loans yet. Tap New Loan above to record one."
-                    : "No borrowers scheduled for collection in this filter."}
+                    ? t("home.emptyAllBody")
+                    : t("home.emptyFilterBody")}
                 </Text>
               </View>
             ) : (
@@ -758,7 +801,7 @@ export default function HomeScreen() {
                     ),
                   );
                   const borrowerName =
-                    item.borrower?.name || "Unknown Borrower";
+                    item.borrower?.name || t("common.unknownBorrower");
                   const isOverdue = item.bucket === "overdue";
                   const isDueToday = item.bucket === "due_today";
 
@@ -793,7 +836,9 @@ export default function HomeScreen() {
                       key={item.loan.id}
                       onPress={() => handleOpenDetailModal(item.loan)}
                       accessibilityRole="button"
-                      accessibilityLabel={`View loan details for ${borrowerName}`}
+                      accessibilityLabel={t("home.viewLoanA11y", {
+                        name: borrowerName,
+                      })}
                       style={[styles.cardShadow, { borderColor }]}
                       className="rounded-2xl bg-white border overflow-hidden active:opacity-95"
                     >
@@ -812,8 +857,12 @@ export default function HomeScreen() {
                               className="text-xs text-slate font-medium mt-0.5"
                             >
                               {item.loan.due_date
-                                ? `Due ${formatShortDate(item.loan.due_date)}`
-                                : `Lent ${formatShortDate(item.loan.loan_date)}`}
+                                ? t("home.dueDate", {
+                                    date: formatShortDate(item.loan.due_date),
+                                  })
+                                : t("home.lentDate", {
+                                    date: formatShortDate(item.loan.loan_date),
+                                  })}
                               {item.borrower?.phone
                                 ? ` · ${item.borrower.phone}`
                                 : ""}
@@ -822,16 +871,20 @@ export default function HomeScreen() {
 
                           {isOverdue ? (
                             <View
-                              className="px-2.5 py-1 rounded-full flex-row items-center gap-1 shrink-0"
+                              className="px-2.5 py-1 rounded-full flex-row items-center gap-1 shrink max-w-[46%]"
                               style={{ backgroundColor: "#FEE2E2" }}
                             >
                               <Ionicons
                                 name="alert-circle"
                                 size={12}
                                 color={Colors.light.danger}
+                                style={{ flexShrink: 0 }}
                               />
                               <Text
-                                className="text-[11px] font-extrabold"
+                                numberOfLines={1}
+                                adjustsFontSizeToFit
+                                minimumFontScale={0.78}
+                                className="shrink text-[11px] font-extrabold"
                                 style={{ color: "#991B1B" }}
                               >
                                 {formatOverdueDays(item.loan.due_date, todayStr)}
@@ -851,7 +904,7 @@ export default function HomeScreen() {
                                 className="text-[11px] font-extrabold"
                                 style={{ color: "#78350F" }}
                               >
-                                Due today
+                                {t("home.dueToday")}
                               </Text>
                             </View>
                           ) : (
@@ -866,8 +919,10 @@ export default function HomeScreen() {
                               />
                               <Text className="text-[11px] font-extrabold text-forest-900">
                                 {item.loan.due_date
-                                  ? `Due ${formatShortDate(item.loan.due_date)}`
-                                  : "No due date"}
+                                  ? t("home.dueDate", {
+                                      date: formatShortDate(item.loan.due_date),
+                                    })
+                                  : t("common.noDueDate")}
                               </Text>
                             </View>
                           )}
@@ -888,7 +943,7 @@ export default function HomeScreen() {
                               className="text-xs font-semibold"
                               style={{ color: bandMuted }}
                             >
-                              Remaining Balance
+                              {t("home.remainingBalance")}
                             </Text>
                             <Text
                               numberOfLines={1}
@@ -911,7 +966,7 @@ export default function HomeScreen() {
                               className="text-[11px] font-semibold"
                               style={{ color: bandMuted }}
                             >
-                              Total Owed
+                              {t("home.totalOwed")}
                             </Text>
                             <Text
                               style={{ fontVariant: ["tabular-nums"] }}
@@ -943,7 +998,7 @@ export default function HomeScreen() {
                                 style={{ color: bandMuted }}
                                 className="text-xs font-medium shrink-0"
                               >
-                                Paid
+                                {t("home.paid")}
                               </Text>
                               <Text
                                 numberOfLines={1}
@@ -965,7 +1020,7 @@ export default function HomeScreen() {
                               }}
                               className="text-xs font-extrabold shrink-0"
                             >
-                              {percentPaid}% paid
+                              {t("home.percentPaid", { percent: percentPaid })}
                             </Text>
                           </View>
                         </View>
@@ -979,7 +1034,9 @@ export default function HomeScreen() {
                           }}
                           className="min-h-[48px] py-3 px-4 rounded-xl bg-forest-900 flex-row items-center justify-center gap-2 active:opacity-85"
                           accessibilityRole="button"
-                          accessibilityLabel={`Record payment for ${borrowerName}`}
+                          accessibilityLabel={t("home.recordPaymentA11y", {
+                            name: borrowerName,
+                          })}
                         >
                           <Ionicons
                             name="cash-outline"
@@ -987,7 +1044,7 @@ export default function HomeScreen() {
                             color={Colors.light.card}
                           />
                           <Text className="text-sm font-extrabold text-white tracking-wide">
-                            Record Payment
+                            {t("home.recordPayment")}
                           </Text>
                         </Pressable>
                       </View>
@@ -1003,10 +1060,10 @@ export default function HomeScreen() {
             <View className="flex-row justify-between items-center gap-2">
               <View className="flex-1 min-w-0">
                 <Text className="text-lg font-black text-forest-900">
-                  Recent Activity
+                  {t("home.recentActivityTitle")}
                 </Text>
                 <Text className="text-xs text-slate font-medium">
-                  Latest loans & payments
+                  {t("home.recentActivitySubtitle")}
                 </Text>
               </View>
               <Pressable
@@ -1018,7 +1075,7 @@ export default function HomeScreen() {
                   numberOfLines={1}
                   className="text-xs font-extrabold text-forest-900"
                 >
-                  View All →
+                  {t("home.viewAll")}
                 </Text>
               </Pressable>
             </View>
@@ -1052,10 +1109,10 @@ export default function HomeScreen() {
                   color={Colors.light.primary}
                 />
                 <Text className="text-sm font-extrabold text-forest-900">
-                  No Transactions Yet
+                  {t("home.noTransactionsTitle")}
                 </Text>
                 <Text className="text-xs text-slate text-center max-w-[260px] leading-4">
-                  Record a loan or payment to see recent activity here.
+                  {t("home.noTransactionsBody")}
                 </Text>
               </View>
             ) : (
@@ -1283,7 +1340,7 @@ export default function HomeScreen() {
                             {item.borrower?.name || "Unknown Borrower"}
                           </Text>
                           <Text className="text-xs text-danger font-semibold mt-0.5">
-                            {formatOverdueDays(item.loan.due_date, todayStr)} ·{" "}
+                            {formatOverdueDaysEn(item.loan.due_date, todayStr)} ·{" "}
                             Due {formatShortDate(item.loan.due_date)}
                           </Text>
                         </View>

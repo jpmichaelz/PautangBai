@@ -3,6 +3,7 @@ import {
   View,
   Text,
   FlatList,
+  ScrollView,
   TextInput,
   Pressable,
   RefreshControl,
@@ -28,6 +29,7 @@ import {
 import { formatPHP } from "@/services/interest/calculateInterest";
 import { calculateLoanBalance } from "@/services/balance/calculateBalance";
 import { parseLocalDate } from "@/services/date/dateUtils";
+import { useLanguage } from "@/i18n";
 import { Frog } from "@/components/frog";
 import { RollingNumber } from "@/components/rolling-number";
 import { ConfirmModal } from "@/components/confirm-modal";
@@ -66,6 +68,7 @@ function getOverdueBucket(item: DirectoryItem): number {
 }
 
 export default function BorrowersScreen() {
+  const { t } = useLanguage();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const router = useRouter();
@@ -517,7 +520,7 @@ export default function BorrowersScreen() {
         {/* Header */}
         <View className="flex-row justify-between items-center px-4 pt-3 pb-2">
           <Text className="text-2xl font-black text-forest-900 tracking-tight">
-            Borrowers
+            {t("borrowers.title")}
           </Text>
 
           <Pressable
@@ -531,7 +534,7 @@ export default function BorrowersScreen() {
             hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
             className="w-10 h-10 rounded-full bg-white border border-border items-center justify-center active:opacity-75 shadow-xs"
             accessibilityRole="button"
-            accessibilityLabel="Settings"
+            accessibilityLabel={t("common.settings")}
           >
             <Ionicons
               name="settings-outline"
@@ -601,7 +604,7 @@ export default function BorrowersScreen() {
                         numberOfLines={1}
                         className="flex-1 min-w-0 text-mint/85 text-xs font-semibold"
                       >
-                        Remaining Balance
+                        {t("borrowers.remainingBalance")}
                       </Text>
 
                       <View
@@ -625,8 +628,15 @@ export default function BorrowersScreen() {
                           }`}
                         >
                           {overdueDebtsCount > 0
-                            ? `${overdueDebtsCount} overdue`
-                            : `${borrowers.length} ${borrowers.length === 1 ? "borrower" : "borrowers"}`}
+                            ? t("borrowers.overdueCount", {
+                                count: overdueDebtsCount,
+                              })
+                            : t(
+                                borrowers.length === 1
+                                  ? "borrowers.borrowerOne"
+                                  : "borrowers.borrowerMany",
+                                { count: borrowers.length },
+                              )}
                         </Text>
                       </View>
                     </View>
@@ -649,13 +659,18 @@ export default function BorrowersScreen() {
                     </View>
                     <View className="flex-row items-center justify-between gap-2">
                       <View className="flex-1 min-w-0 flex-row items-baseline gap-1">
-                        <Text className="text-[11px] font-medium text-mint/80 shrink-0">
-                          Collected
+                        <Text
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.78}
+                          className="shrink text-[11px] font-medium text-mint/80"
+                        >
+                          {t("borrowers.collected")}
                         </Text>
                         <Text
                           numberOfLines={1}
                           adjustsFontSizeToFit
-                          minimumFontScale={0.8}
+                          minimumFontScale={0.72}
                           style={{ fontVariant: ["tabular-nums"] }}
                           className="flex-1 min-w-0 text-[11px] font-bold text-white"
                         >
@@ -665,15 +680,26 @@ export default function BorrowersScreen() {
                       <Text
                         numberOfLines={1}
                         adjustsFontSizeToFit
-                        minimumFontScale={0.8}
+                        minimumFontScale={0.72}
                         style={{ fontVariant: ["tabular-nums"] }}
                         className="shrink min-w-0 max-w-[52%] text-right text-[11px] font-semibold text-mint/85"
                       >
                         {overdueDebtsCount > 0
-                          ? `${overallPercentRepaid}% repaid · ${borrowers.length} ${borrowers.length === 1 ? "borrower" : "borrowers"}`
+                          ? t(
+                              borrowers.length === 1
+                                ? "borrowers.repaidSummaryOne"
+                                : "borrowers.repaidSummaryMany",
+                              {
+                                percent: overallPercentRepaid,
+                                count: borrowers.length,
+                              },
+                            )
                           : totalOwedAllMinor > 0
-                            ? `${overallPercentRepaid}% of ${formatPHP(totalOwedAllMinor)}`
-                            : "No active loans"}
+                            ? t("borrowers.percentOf", {
+                                percent: overallPercentRepaid,
+                                amount: formatPHP(totalOwedAllMinor),
+                              })
+                            : t("borrowers.noActiveLoans")}
                       </Text>
                     </View>
                   </View>
@@ -690,7 +716,7 @@ export default function BorrowersScreen() {
                     style={{ marginRight: 8 }}
                   />
                   <TextInput
-                    placeholder="Search name, phone, notes..."
+                    placeholder={t("borrowers.searchPlaceholder")}
                     placeholderTextColor={Colors.light.textSecondary}
                     value={searchQuery}
                     onChangeText={setSearchQuery}
@@ -737,30 +763,34 @@ export default function BorrowersScreen() {
                 </Pressable>
               </View>
 
-              {/* Equal-Width Filter Chips Row (Fill Full Width) */}
-              <View className="flex-row items-center gap-1.5">
+              {/* Filter Chips Row (Scrollable on 320px, Full-Width on Larger Phones) */}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 6, flexGrow: 1 }}
+              >
                 {[
                   {
                     key: "all" as const,
-                    label: "All",
+                    label: t("borrowers.filterAll"),
                     count: loansData.length,
                     isAlert: false,
                   },
                   {
                     key: "active" as const,
-                    label: "Active",
+                    label: t("borrowers.filterActive"),
                     count: activeDebtsCount,
                     isAlert: false,
                   },
                   {
                     key: "overdue" as const,
-                    label: "Overdue",
+                    label: t("borrowers.filterOverdue"),
                     count: overdueDebtsCount,
                     isAlert: overdueDebtsCount > 0,
                   },
                   {
                     key: "paid" as const,
-                    label: "Settled",
+                    label: t("borrowers.filterSettled"),
                     count: null,
                     isAlert: false,
                   },
@@ -782,7 +812,7 @@ export default function BorrowersScreen() {
                       <Text
                         numberOfLines={1}
                         adjustsFontSizeToFit
-                        minimumFontScale={0.8}
+                        minimumFontScale={0.78}
                         maxFontSizeMultiplier={1.15}
                         style={[
                           styles.chipText,
@@ -825,7 +855,7 @@ export default function BorrowersScreen() {
                     </Pressable>
                   );
                 })}
-              </View>
+              </ScrollView>
             </View>
           }
           refreshControl={
@@ -888,13 +918,13 @@ export default function BorrowersScreen() {
                 </View>
                 <Text className="text-base font-bold text-forest-900 mb-1">
                   {searchQuery
-                    ? "No matching records found"
-                    : "No debt records yet"}
+                    ? t("borrowers.emptySearchTitle")
+                    : t("borrowers.emptyTitle")}
                 </Text>
                 <Text className="text-xs text-slate text-center leading-5 max-w-[260px] mb-5">
                   {searchQuery
-                    ? "Try adjusting your search terms or filter tab."
-                    : "Start recording borrowers and their loans to track repayment progress."}
+                    ? t("borrowers.emptySearchBody")
+                    : t("borrowers.emptyBody")}
                 </Text>
                 {!searchQuery && (
                   <Pressable
@@ -905,7 +935,7 @@ export default function BorrowersScreen() {
                     }}
                   >
                     <Text className="text-white font-bold text-sm">
-                      + Add First Borrower
+                      {t("borrowers.addFirstBorrower")}
                     </Text>
                   </Pressable>
                 )}
@@ -1045,17 +1075,26 @@ export default function BorrowersScreen() {
         <ConfirmModal
           visible={pendingDelete !== null}
           title={
-            pendingDelete?.kind === "loan" ? "Delete Loan?" : "Delete Borrower?"
+            pendingDelete?.kind === "loan"
+              ? t("borrowers.deleteLoanTitle")
+              : t("borrowers.deleteBorrowerTitle")
           }
           message={
             pendingDelete?.kind === "loan"
-              ? `Remove this ${formatPHP(pendingDelete.loan.principal_minor)} loan record for ${pendingDelete.borrowerName}? This cannot be undone.`
+              ? t("borrowers.deleteLoanMessage", {
+                  amount: formatPHP(pendingDelete.loan.principal_minor),
+                  name: pendingDelete.borrowerName,
+                })
               : pendingDelete?.kind === "borrower"
-                ? `Remove ${pendingDelete.borrower.name} from your borrowers list?`
+                ? t("borrowers.deleteBorrowerMessage", {
+                    name: pendingDelete.borrower.name,
+                  })
                 : ""
           }
           confirmText={
-            pendingDelete?.kind === "loan" ? "Delete Loan" : "Delete Borrower"
+            pendingDelete?.kind === "loan"
+              ? t("borrowers.deleteLoanConfirm")
+              : t("borrowers.deleteBorrowerConfirm")
           }
           loading={isDeleting}
           onCancel={() => setPendingDelete(null)}
@@ -1078,17 +1117,16 @@ const styles = StyleSheet.create({
   },
   filterChip: {
     flexGrow: 1,
-    flexShrink: 1,
-    minWidth: 0,
+    flexShrink: 0,
     minHeight: 40,
-    paddingHorizontal: 6,
+    paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 12,
     borderWidth: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
+    gap: 5,
   },
   chipSelected: {
     backgroundColor: Colors.light.primaryDark,

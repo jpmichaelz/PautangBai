@@ -356,7 +356,10 @@ export default function SettingsScreen() {
       await exportBackupJSON(db);
     } catch (err) {
       console.error("Export failed:", err);
-      Alert.alert("Export Failed", "Unable to export backup data.");
+      Alert.alert(
+        t("settings.alertExportFailedTitle"),
+        t("settings.alertExportJsonError"),
+      );
     }
   };
 
@@ -365,7 +368,10 @@ export default function SettingsScreen() {
       await exportLoansCSV(db);
     } catch (err) {
       console.error("CSV export failed:", err);
-      Alert.alert("Export Failed", "Unable to export CSV spreadsheet.");
+      Alert.alert(
+        t("settings.alertExportFailedTitle"),
+        t("settings.alertExportCsvError"),
+      );
     }
   };
 
@@ -383,12 +389,16 @@ export default function SettingsScreen() {
     } = result.counts;
 
     Alert.alert(
-      "Confirm Data Restore",
-      `Backup file contains:\n• ${borrowerCount} Borrowers\n• ${loanCount} Loans\n• ${paymentCount} Payments\n\nRestoring will replace existing local records with this backup. Continue?`,
+      t("settings.alertRestoreConfirmTitle"),
+      t("settings.alertRestoreConfirmBody", {
+        borrowers: borrowerCount,
+        loans: loanCount,
+        payments: paymentCount,
+      }),
       [
-        { text: "Cancel", style: "cancel" },
+        { text: t("common.cancel"), style: "cancel" },
         {
-          text: "Restore All",
+          text: t("settings.alertRestoreConfirmBtn"),
           style: "destructive",
           onPress: async () => {
             setIsRestoring(true);
@@ -398,14 +408,17 @@ export default function SettingsScreen() {
               setIsRestoreModalVisible(false);
               setRestoreJsonInput("");
               Alert.alert(
-                "Restore Successful",
-                `Restored ${borrowerCount} borrowers and ${loanCount} loans.`,
+                t("settings.alertRestoreSuccessTitle"),
+                t("settings.alertRestoreSuccessBody", {
+                  borrowers: borrowerCount,
+                  loans: loanCount,
+                }),
               );
             } catch (restoreErr: any) {
               console.error("Restore failed:", restoreErr);
               Alert.alert(
-                "Restore Failed",
-                restoreErr?.message || "Error importing database records.",
+                t("settings.alertRestoreFailedTitle"),
+                restoreErr?.message || t("settings.alertRestoreFailedBody"),
               );
             } finally {
               setIsRestoring(false);
@@ -418,11 +431,9 @@ export default function SettingsScreen() {
 
   const handleShowRecoveryGuide = () => {
     Alert.alert(
-      "Offline Data & Safety Guide",
-      "1. 100% Private on Device:\nYour records are stored securely in SQLite on this phone. No server or internet connection is required.\n\n" +
-        "2. Export Excel / CSV:\nExport a human-readable spreadsheet anytime to share with business partners or print.\n\n" +
-        "3. JSON Backup & Restore:\nExport your full database before switching phones. You can paste the JSON into a new install to restore all data instantly.",
-      [{ text: "Understood" }],
+      t("settings.alertGuideTitle"),
+      t("settings.alertGuideBody"),
+      [{ text: t("settings.alertGuideOk") }],
     );
   };
 
@@ -435,16 +446,22 @@ export default function SettingsScreen() {
       await loadStatsAndPreferences();
 
       Alert.alert(
-        "Demo Data Ready",
-        "Loaded 4 sample borrowers:\n• Maria Santos (₱5,000 - Partial)\n• Juan dela Cruz (₱3,000 - Overdue)\n• Nanay Gloria (₱10,000 - Active)\n• Kuya Cardo (₱2,000 - Fully Paid)",
+        t("settings.alertDemoTitle"),
+        t("settings.alertDemoBody"),
         [
-          { text: "View Home", onPress: () => router.navigate("/") },
-          { text: "Done", style: "cancel" },
+          {
+            text: t("settings.alertDemoViewHome"),
+            onPress: () => router.navigate("/"),
+          },
+          { text: t("settings.alertDemoDone"), style: "cancel" },
         ],
       );
     } catch (err: any) {
       console.error("Failed to seed sample data:", err);
-      Alert.alert("Error", err?.message || "Failed to load sample data.");
+      Alert.alert(
+        t("settings.alertErrorTitle"),
+        err?.message || t("settings.alertDemoErrorBody"),
+      );
     } finally {
       setIsSeeding(false);
     }
@@ -461,11 +478,14 @@ export default function SettingsScreen() {
       await loadStatsAndPreferences();
       setIsClearConfirmOpen(false);
       Alert.alert(
-        "Database Reset",
-        "All borrower and loan records have been erased.",
+        t("settings.alertDbResetTitle"),
+        t("settings.alertDbResetBody"),
       );
     } catch (err: any) {
-      Alert.alert("Error", err?.message || "Failed to clear local database.");
+      Alert.alert(
+        t("settings.alertErrorTitle"),
+        err?.message || t("settings.alertClearErrorBody"),
+      );
     } finally {
       setIsClearing(false);
     }
@@ -495,7 +515,7 @@ export default function SettingsScreen() {
               }}
               hitSlop={8}
               className="w-9 h-9 rounded-full bg-white border border-border items-center justify-center active:opacity-75 shadow-xs"
-              accessibilityLabel="Back to previous screen"
+              accessibilityLabel={t("settings.backA11y")}
             >
               <Ionicons name="arrow-back" size={20} color="#173D35" />
             </Pressable>
@@ -511,7 +531,7 @@ export default function SettingsScreen() {
               minimumFontScale={0.8}
               className="shrink text-[11px] font-extrabold text-emerald-900 tracking-tight"
             >
-              Offline · SQLite
+              {t("settings.offlineBadge")}
             </Text>
           </View>
         </View>
@@ -542,7 +562,7 @@ export default function SettingsScreen() {
                     minimumFontScale={0.8}
                     className="shrink text-mint text-[10px] font-black tracking-wider uppercase"
                   >
-                    APP PREFERENCES &amp; DATA VAULT
+                    {t("settings.heroBadge")}
                   </Text>
                 </View>
 
@@ -554,7 +574,7 @@ export default function SettingsScreen() {
                       color="#A8DCC5"
                     />
                     <Text className="text-mint text-[10px] font-bold">
-                      Saved
+                      {t("common.saved")}
                     </Text>
                   </View>
                 )}
@@ -563,10 +583,10 @@ export default function SettingsScreen() {
               <View className="flex-row items-center justify-between mb-3">
                 <View className="flex-1 pr-2">
                   <Text className="text-white text-2xl font-black tracking-tight">
-                    Settings
+                    {t("settings.title")}
                   </Text>
                   <Text className="text-slate-300 text-xs font-medium mt-0.5">
-                    Private on-device ledger · Zero server needed
+                    {t("settings.heroSubtitle")}
                   </Text>
                 </View>
                 <Frog mood="security" size={64} />
@@ -574,27 +594,42 @@ export default function SettingsScreen() {
 
               {/* Record Metrics Strip */}
               <View className="flex-row pt-3.5 border-t border-white/15">
-                <View className="flex-1 items-center">
-                  <Text className="text-mint text-[10px] font-bold uppercase tracking-wider mb-0.5">
-                    Borrowers
+                <View className="flex-1 min-w-0 items-center px-1">
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
+                    className="text-mint text-[10px] font-bold uppercase tracking-wider mb-0.5"
+                  >
+                    {t("settings.metricBorrowers")}
                   </Text>
                   <Text className="text-white text-lg font-black tracking-tight">
                     {stats.borrowers}
                   </Text>
                 </View>
                 <View className="w-px bg-white/15 h-8 self-center" />
-                <View className="flex-1 items-center">
-                  <Text className="text-mint text-[10px] font-bold uppercase tracking-wider mb-0.5">
-                    Loans
+                <View className="flex-1 min-w-0 items-center px-1">
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
+                    className="text-mint text-[10px] font-bold uppercase tracking-wider mb-0.5"
+                  >
+                    {t("settings.metricLoans")}
                   </Text>
                   <Text className="text-white text-lg font-black tracking-tight">
                     {stats.loans}
                   </Text>
                 </View>
                 <View className="w-px bg-white/15 h-8 self-center" />
-                <View className="flex-1 items-center">
-                  <Text className="text-mint text-[10px] font-bold uppercase tracking-wider mb-0.5">
-                    Payments
+                <View className="flex-1 min-w-0 items-center px-1">
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
+                    className="text-mint text-[10px] font-bold uppercase tracking-wider mb-0.5"
+                  >
+                    {t("settings.metricPayments")}
                   </Text>
                   <Text className="text-white text-lg font-black tracking-tight">
                     {stats.payments}
@@ -684,20 +719,26 @@ export default function SettingsScreen() {
             <View className="flex-row items-center gap-1.5 mt-2 mb-2 ml-1">
               <View className="w-1.5 h-1.5 rounded-full bg-forest-900/40" />
               <Text className="text-[11px] font-black text-forest-900/70 tracking-widest uppercase">
-                LENDING DEFAULTS
+                {t("settings.defaultsSection")}
               </Text>
             </View>
 
             <View className="rounded-3xl bg-white border border-forest-900/10 p-4 shadow-xs mb-4">
               <Text className="text-xs font-bold text-slate mb-2">
-                Default Interest Calculation
+                {t("settings.defaultInterestLabel")}
               </Text>
               <View className="flex-row flex-wrap gap-2 mb-3.5">
                 {[
-                  { id: "none", label: "No Interest (0%)" },
-                  { id: "percentage_monthly", label: "Monthly %" },
-                  { id: "fixed_amount", label: "Fixed Fee (₱)" },
-                  { id: "percentage_weekly", label: "Weekly %" },
+                  { id: "none", label: t("settings.interestNone") },
+                  {
+                    id: "percentage_monthly",
+                    label: t("settings.interestMonthly"),
+                  },
+                  { id: "fixed_amount", label: t("settings.interestFixed") },
+                  {
+                    id: "percentage_weekly",
+                    label: t("settings.interestWeekly"),
+                  },
                 ].map((opt) => {
                   const isSelected = defaultInterestType === opt.id;
                   return (
@@ -736,7 +777,7 @@ export default function SettingsScreen() {
                 defaultInterestType === "percentage_weekly") && (
                 <View className="pt-3 border-t border-border/70 mb-3.5">
                   <Text className="text-xs font-bold text-slate mb-2">
-                    Default Interest Percentage
+                    {t("settings.defaultRateLabel")}
                   </Text>
                   <View className="flex-row items-center gap-2">
                     {["3", "5", "10", "20"].map((rate) => {
@@ -781,14 +822,14 @@ export default function SettingsScreen() {
               {/* Default Due Date Duration */}
               <View className="pt-3 border-t border-border/70">
                 <Text className="text-xs font-bold text-slate mb-2">
-                  Default Repayment Period
+                  {t("settings.defaultTermLabel")}
                 </Text>
                 <View className="flex-row gap-2">
                   {[
-                    { id: "15", label: "15 Days" },
-                    { id: "30", label: "30 Days" },
-                    { id: "60", label: "60 Days" },
-                    { id: "none", label: "No Due" },
+                    { id: "15", label: t("settings.days15") },
+                    { id: "30", label: t("settings.days30") },
+                    { id: "60", label: t("settings.days60") },
+                    { id: "none", label: t("settings.noDue") },
                   ].map((term) => {
                     const isSelected = defaultDueDays === term.id;
                     return (
@@ -806,7 +847,7 @@ export default function SettingsScreen() {
                         <Text
                           numberOfLines={1}
                           adjustsFontSizeToFit
-                          minimumFontScale={0.75}
+                          minimumFontScale={0.68}
                           className={`text-[11px] font-bold ${
                             isSelected ? "text-white" : "text-forest-900"
                           }`}
@@ -1036,7 +1077,7 @@ export default function SettingsScreen() {
             <View className="flex-row items-center gap-1.5 mt-2 mb-2 ml-1">
               <View className="w-1.5 h-1.5 rounded-full bg-forest-900/40" />
               <Text className="text-[11px] font-black text-forest-900/70 tracking-widest uppercase">
-                DATA VAULT & BACKUPS
+                {t("settings.backupSection")}
               </Text>
             </View>
 
@@ -1055,10 +1096,10 @@ export default function SettingsScreen() {
                 </View>
                 <View className="flex-1">
                   <Text className="text-sm font-bold text-ink">
-                    Export Excel / CSV
+                    {t("settings.exportCsvTitle")}
                   </Text>
                   <Text className="text-xs text-slate mt-0.5">
-                    Shareable spreadsheet of debtors, loans & balances
+                    {t("settings.exportCsvSubtitle")}
                   </Text>
                 </View>
                 <View className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200">
@@ -1085,10 +1126,10 @@ export default function SettingsScreen() {
                 </View>
                 <View className="flex-1">
                   <Text className="text-sm font-bold text-ink">
-                    Export Full JSON Backup
+                    {t("settings.exportJsonTitle")}
                   </Text>
                   <Text className="text-xs text-slate mt-0.5">
-                    Portable device snapshot of your complete ledger
+                    {t("settings.exportJsonSubtitle")}
                   </Text>
                 </View>
                 <View className="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200">
@@ -1115,10 +1156,10 @@ export default function SettingsScreen() {
                 </View>
                 <View className="flex-1">
                   <Text className="text-sm font-bold text-ink">
-                    Restore from JSON Backup
+                    {t("settings.restoreJsonTitle")}
                   </Text>
                   <Text className="text-xs text-slate mt-0.5">
-                    Import previously exported database to this phone
+                    {t("settings.restoreJsonSubtitle")}
                   </Text>
                 </View>
                 <View className="px-2 py-0.5 rounded-md bg-purple-50 border border-purple-200">
@@ -1145,10 +1186,10 @@ export default function SettingsScreen() {
                 </View>
                 <View className="flex-1">
                   <Text className="text-sm font-bold text-ink">
-                    Offline Storage & Safety Guide
+                    {t("settings.safetyGuideTitle")}
                   </Text>
                   <Text className="text-xs text-slate mt-0.5">
-                    How your records stay protected on this device
+                    {t("settings.safetyGuideSubtitle")}
                   </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
@@ -1159,7 +1200,7 @@ export default function SettingsScreen() {
             <View className="flex-row items-center gap-1.5 mt-2 mb-2 ml-1">
               <View className="w-1.5 h-1.5 rounded-full bg-forest-900/40" />
               <Text className="text-[11px] font-black text-forest-900/70 tracking-widest uppercase">
-                DEMO & TESTING SANDBOX
+                {t("settings.demoSection")}
               </Text>
             </View>
 
@@ -1167,11 +1208,10 @@ export default function SettingsScreen() {
               <View className="flex-row items-center justify-between mb-3">
                 <View className="flex-1 pr-3">
                   <Text className="text-sm font-bold text-ink">
-                    Generate 4 Realistic Demo Borrowers
+                    {t("settings.demoTitle")}
                   </Text>
                   <Text className="text-xs text-slate mt-0.5 leading-4">
-                    Quickly populates Maria Santos, Juan dela Cruz, Nanay
-                    Gloria, and Kuya Cardo to test dashboard cards and tables.
+                    {t("settings.demoSubtitle")}
                   </Text>
                 </View>
                 <View className="w-10 h-10 rounded-2xl bg-forest-900/10 items-center justify-center">
@@ -1192,7 +1232,7 @@ export default function SettingsScreen() {
                   <>
                     <Ionicons name="flask-outline" size={17} color="#FFFFFF" />
                     <Text className="text-white text-xs font-black tracking-wide uppercase">
-                      Load Demo Records
+                      {t("settings.loadDemoButton")}
                     </Text>
                   </>
                 )}
@@ -1235,7 +1275,7 @@ export default function SettingsScreen() {
             <View className="flex-row items-center gap-1.5 mt-2 mb-2 ml-1">
               <View className="w-1.5 h-1.5 rounded-full bg-forest-900/40" />
               <Text className="text-[11px] font-black text-forest-900/70 tracking-widest uppercase">
-                APPLICATION OVERVIEW
+                {t("settings.overviewSection")}
               </Text>
             </View>
 
@@ -1249,12 +1289,12 @@ export default function SettingsScreen() {
                     numberOfLines={1}
                     className="flex-1 text-xs font-bold text-ink"
                   >
-                    Database Engine
+                    {t("settings.dbEngineLabel")}
                   </Text>
                 </View>
                 <View className="px-2.5 py-0.5 rounded-full bg-emerald-100 border border-emerald-200 shrink-0">
                   <Text className="text-[10px] font-extrabold text-emerald-800">
-                    SQLite (WAL Mode)
+                    {t("settings.dbEngineValue")}
                   </Text>
                 </View>
               </View>
@@ -1268,7 +1308,7 @@ export default function SettingsScreen() {
                     numberOfLines={1}
                     className="flex-1 text-xs font-bold text-ink"
                   >
-                    Currency Format
+                    {t("settings.currencyLabel")}
                   </Text>
                 </View>
                 <Text
@@ -1277,7 +1317,7 @@ export default function SettingsScreen() {
                   minimumFontScale={0.82}
                   className="text-xs font-extrabold text-forest-900 shrink max-w-[55%] text-right"
                 >
-                  Philippine Peso (₱ PHP)
+                  {t("settings.currencyValue")}
                 </Text>
               </View>
 
@@ -1294,7 +1334,7 @@ export default function SettingsScreen() {
                     numberOfLines={1}
                     className="flex-1 text-xs font-bold text-ink"
                   >
-                    Build Version
+                    {t("settings.versionLabel")}
                   </Text>
                 </View>
                 <Text
@@ -1310,7 +1350,7 @@ export default function SettingsScreen() {
             <View className="flex-row items-center gap-1.5 mt-2 mb-2 ml-1">
               <View className="w-1.5 h-1.5 rounded-full bg-forest-900/40" />
               <Text className="text-[11px] font-black text-forest-900/70 tracking-widest uppercase">
-                ACCOUNT & SESSION
+                {t("settings.accountSection")}
               </Text>
             </View>
 
@@ -1332,18 +1372,18 @@ export default function SettingsScreen() {
                       numberOfLines={1}
                     >
                       {isLoggedIn
-                        ? user?.name || "Signed In"
-                        : "Guest Mode (Offline)"}
+                        ? user?.name || t("settings.signedInFallback")
+                        : t("settings.guestModeTitle")}
                     </Text>
                     <Text
                       className="text-xs text-slate mt-0.5"
                       numberOfLines={1}
                     >
                       {isLoggedIn
-                        ? user?.email || "Active session"
+                        ? user?.email || t("settings.activeSession")
                         : isGuest
-                          ? "Local records only — sign in to sync"
-                          : "No active session"}
+                          ? t("settings.guestModeSubtitle")
+                          : t("settings.noActiveSession")}
                     </Text>
                   </View>
                 </View>
@@ -1352,14 +1392,18 @@ export default function SettingsScreen() {
               <Pressable
                 onPress={() => {
                   Alert.alert(
-                    isLoggedIn ? "Log Out" : "Exit Guest Mode",
                     isLoggedIn
-                      ? "End your current session? Your local records will remain safe on this device."
-                      : "Return to the sign-in screen? Your local records will remain safe on this device.",
+                      ? t("settings.logoutAlertTitle")
+                      : t("settings.exitGuestAlertTitle"),
+                    isLoggedIn
+                      ? t("settings.logoutAlertBody")
+                      : t("settings.exitGuestAlertBody"),
                     [
-                      { text: "Cancel", style: "cancel" },
+                      { text: t("common.cancel"), style: "cancel" },
                       {
-                        text: isLoggedIn ? "Log Out" : "Exit Guest Mode",
+                        text: isLoggedIn
+                          ? t("settings.logOut")
+                          : t("settings.exitGuestConfirm"),
                         style: "destructive",
                         onPress: () => {
                           void logout();
@@ -1368,11 +1412,18 @@ export default function SettingsScreen() {
                     ],
                   );
                 }}
-                className="min-h-[46px] rounded-2xl border border-danger-600/30 bg-danger-600/10 items-center justify-center flex-row gap-2 active:bg-danger-600/20"
+                className="min-h-[46px] px-3 rounded-2xl border border-danger-600/30 bg-danger-600/10 items-center justify-center flex-row gap-2 active:bg-danger-600/20"
               >
                 <Ionicons name="log-out-outline" size={18} color="#B83D3D" />
-                <Text className="text-danger-600 text-xs font-black tracking-wide uppercase">
-                  {isLoggedIn ? "Log Out" : "Sign In / Exit Guest Mode"}
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
+                  className="shrink text-danger-600 text-xs font-black tracking-wide uppercase"
+                >
+                  {isLoggedIn
+                    ? t("settings.logOut")
+                    : t("settings.signInExitGuest")}
                 </Text>
               </Pressable>
             </View>
@@ -1382,12 +1433,11 @@ export default function SettingsScreen() {
               <View className="flex-row items-center gap-2 mb-2">
                 <Ionicons name="warning-outline" size={18} color="#B83D3D" />
                 <Text className="text-xs font-black text-danger-600 uppercase tracking-wider">
-                  Reset Local Database
+                  {t("settings.dangerTitle")}
                 </Text>
               </View>
               <Text className="text-xs text-slate leading-4 mb-3">
-                Permanently erase all borrowers, loans, and payments stored on
-                this phone. Make sure to export a backup first if needed.
+                {t("settings.dangerSubtitle")}
               </Text>
 
               <Pressable
@@ -1396,7 +1446,7 @@ export default function SettingsScreen() {
               >
                 <Ionicons name="trash-outline" size={17} color="#B83D3D" />
                 <Text className="text-danger-600 text-xs font-black tracking-wide uppercase">
-                  Erase All Local Records
+                  {t("settings.eraseAllButton")}
                 </Text>
               </Pressable>
             </View>
@@ -1425,7 +1475,7 @@ export default function SettingsScreen() {
                   <Ionicons name="download-outline" size={18} color="#7C3AED" />
                 </View>
                 <Text className="text-base font-extrabold text-forest-900">
-                  Restore Backup JSON
+                  {t("settings.restoreModalTitle")}
                 </Text>
               </View>
               <Pressable
@@ -1445,8 +1495,7 @@ export default function SettingsScreen() {
               showsVerticalScrollIndicator={false}
             >
               <Text className="text-xs font-semibold text-slate mb-2">
-                Paste the full JSON content from a previously exported backup
-                file:
+                {t("settings.restoreModalLabel")}
               </Text>
 
               <TextInput
@@ -1465,8 +1514,7 @@ export default function SettingsScreen() {
               <View className="flex-row items-center gap-1.5 mt-3 p-3 rounded-2xl bg-amber-50 border border-amber-200">
                 <Ionicons name="information-circle" size={18} color="#D97706" />
                 <Text className="flex-1 text-[11px] font-medium text-amber-900">
-                  Restoring will safely replace local database tables with this
-                  backup snapshot.
+                  {t("settings.restoreModalInfo")}
                 </Text>
               </View>
             </ScrollView>
@@ -1480,7 +1528,7 @@ export default function SettingsScreen() {
                 className="flex-1 min-h-[46px] px-3 rounded-2xl border border-border bg-slate-100 items-center justify-center"
               >
                 <Text numberOfLines={1} className="text-xs font-bold text-slate">
-                  Cancel
+                  {t("common.cancel")}
                 </Text>
               </Pressable>
 
@@ -1502,7 +1550,7 @@ export default function SettingsScreen() {
                       minimumFontScale={0.8}
                       className="shrink text-xs font-black text-white uppercase tracking-wide"
                     >
-                      Validate &amp; Restore
+                      {t("settings.validateAndRestore")}
                     </Text>
                   </>
                 )}
@@ -1515,9 +1563,9 @@ export default function SettingsScreen() {
       {/* Reset Local Database Confirmation Modal */}
       <ConfirmModal
         visible={isClearConfirmOpen}
-        title="Erase Local Database?"
-        message="This will permanently delete all borrowers, loans, and payments stored on this device. This action cannot be undone."
-        confirmText="Erase All"
+        title={t("settings.clearConfirmTitle")}
+        message={t("settings.clearConfirmMessage")}
+        confirmText={t("settings.clearConfirmButton")}
         loading={isClearing}
         onCancel={() => setIsClearConfirmOpen(false)}
         onConfirm={confirmClearLocalData}

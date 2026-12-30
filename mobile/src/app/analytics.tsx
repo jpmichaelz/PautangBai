@@ -22,6 +22,7 @@ import {
 import { calculateLoanBalance } from "@/services/balance/calculateBalance";
 import { Frog } from "@/components/frog";
 import { RollingNumber } from "@/components/rolling-number";
+import { useLanguage } from "@/i18n";
 import {
   MonthlyBarChart,
   MonthlyChartPoint,
@@ -31,6 +32,7 @@ import PautangBaiLogo from "@/assets/images/PAUTANGBAI_LOGO.svg";
 import { Colors } from "@/constants/theme";
 
 export default function AnalyticsScreen() {
+  const { t } = useLanguage();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const router = useRouter();
@@ -235,7 +237,7 @@ export default function AnalyticsScreen() {
               hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
               className="w-10 h-10 rounded-full bg-white border border-border items-center justify-center active:opacity-75 shadow-xs"
               accessibilityRole="button"
-              accessibilityLabel="Settings"
+              accessibilityLabel={t("common.settings")}
             >
               <Ionicons name="settings-outline" size={19} color="#173D35" />
             </Pressable>
@@ -243,7 +245,7 @@ export default function AnalyticsScreen() {
             <View className="flex-row items-center px-2.5 py-1 rounded-full bg-emerald-100 gap-1.5">
               <View className="w-2 h-2 rounded-full bg-emerald-600" />
               <Text className="text-xs font-bold text-emerald-800">
-                Offline
+                {t("common.offline")}
               </Text>
             </View>
           </View>
@@ -265,17 +267,17 @@ export default function AnalyticsScreen() {
             />
           }
         >
-          {/* Hero Profit Card: Tubo Nadawat (Profit in Hand) */}
+          {/* Hero Profit Card */}
           <View className="rounded-3xl p-5 bg-forest-900">
             <View className="flex-row items-center justify-between gap-2 mb-3">
               <View className="flex-row items-center px-2.5 py-1 rounded-full bg-white/10 shrink min-w-0">
                 <Text
                   numberOfLines={1}
                   adjustsFontSizeToFit
-                  minimumFontScale={0.8}
+                  minimumFontScale={0.75}
                   className="shrink text-mint text-[10px] font-black tracking-wider uppercase"
                 >
-                  TUBO &amp; PUHUNAN
+                  {t("analytics.heroBadge")}
                 </Text>
               </View>
 
@@ -283,9 +285,11 @@ export default function AnalyticsScreen() {
                 <Ionicons name="arrow-up" size={12} color="#75C99C" />
                 <Text
                   numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
                   className="text-[11px] font-extrabold text-mint"
                 >
-                  +{totalRoiPercent}% Tubo
+                  {t("analytics.roiBadge", { pct: totalRoiPercent })}
                 </Text>
               </View>
             </View>
@@ -298,14 +302,14 @@ export default function AnalyticsScreen() {
                   minimumFontScale={0.8}
                   className="text-mint/85 text-[11px] font-extrabold tracking-wider uppercase mb-1"
                 >
-                  Tubo Nadawat · Profit
+                  {t("analytics.profitEarnedLabel")}
                 </Text>
                 <RollingNumber
                   value={totalInterestEarnedMinor}
                   className="text-white text-3xl font-black tracking-tight"
                 />
                 <Text className="text-slate-300 text-xs font-medium mt-1">
-                  Cash profit already received in your hand
+                  {t("analytics.profitEarnedSubtitle")}
                 </Text>
               </View>
               <View className="shrink-0">
@@ -319,10 +323,10 @@ export default function AnalyticsScreen() {
                 <Text
                   numberOfLines={1}
                   adjustsFontSizeToFit
-                  minimumFontScale={0.85}
+                  minimumFontScale={0.75}
                   className="text-mint text-[11px] font-semibold mb-0.5"
                 >
-                  Puhunan Nabawi
+                  {t("analytics.capitalRecovered")}
                 </Text>
                 <Text
                   style={{ fontVariant: ["tabular-nums"] }}
@@ -331,7 +335,7 @@ export default function AnalyticsScreen() {
                   {capitalRecoveryPercent}%
                 </Text>
                 <Text className="text-[10px] text-slate-300">
-                  of capital returned
+                  {t("analytics.ofCapitalReturned")}
                 </Text>
               </View>
 
@@ -341,17 +345,17 @@ export default function AnalyticsScreen() {
                 <Text
                   numberOfLines={1}
                   adjustsFontSizeToFit
-                  minimumFontScale={0.85}
+                  minimumFontScale={0.75}
                   className="text-mint text-[11px] font-semibold mb-0.5"
                 >
-                  Tubo Paabuton
+                  {t("analytics.pendingInterest")}
                 </Text>
                 <RollingNumber
                   value={uncollectedInterestMinor}
                   className="text-emerald-400 text-base font-bold"
                 />
                 <Text className="text-[10px] text-slate-300">
-                  pending collection
+                  {t("analytics.pendingCollection")}
                 </Text>
               </View>
             </View>
@@ -368,10 +372,10 @@ export default function AnalyticsScreen() {
                 <Text
                   numberOfLines={1}
                   adjustsFontSizeToFit
-                  minimumFontScale={0.8}
+                  minimumFontScale={0.75}
                   className="flex-1 text-[10.5px] font-bold text-slate uppercase"
                 >
-                  Total Nadawat
+                  {t("analytics.totalCollected")}
                 </Text>
               </View>
               <RollingNumber
@@ -379,7 +383,7 @@ export default function AnalyticsScreen() {
                 className="text-lg font-black text-forest-900"
               />
               <Text className="text-[10px] text-slate mt-0.5">
-                Principal + tubo collected
+                {t("analytics.principalPlusInterest")}
               </Text>
             </View>
 
@@ -392,10 +396,10 @@ export default function AnalyticsScreen() {
                 <Text
                   numberOfLines={1}
                   adjustsFontSizeToFit
-                  minimumFontScale={0.8}
+                  minimumFontScale={0.75}
                   className="flex-1 text-[10.5px] font-bold text-slate uppercase"
                 >
-                  Total Kobrahonon
+                  {t("analytics.totalRemaining")}
                 </Text>
               </View>
               <RollingNumber
@@ -403,7 +407,7 @@ export default function AnalyticsScreen() {
                 className="text-lg font-black text-ink"
               />
               <Text className="text-[10px] text-slate mt-0.5">
-                Remaining debt in field
+                {t("analytics.remainingDebtField")}
               </Text>
             </View>
           </View>
@@ -411,7 +415,7 @@ export default function AnalyticsScreen() {
           {/* Monthly Trend Bar Chart */}
           <MonthlyBarChart data={monthlyChartData} />
 
-          {/* Puhunan (Capital) Health Card */}
+          {/* Principal Health Card */}
           <View
             style={[analyticsStyles.cardShadow, { borderColor: "#95CCA7" }]}
             className="rounded-2xl bg-white border overflow-hidden"
@@ -419,10 +423,10 @@ export default function AnalyticsScreen() {
             <View className="px-4 pt-4 pb-3 flex-row justify-between items-center bg-white">
               <View className="flex-1 pr-2">
                 <Text className="text-base font-black text-forest-900">
-                  Puhunan (Capital) Health
+                  {t("analytics.principalHealthTitle")}
                 </Text>
                 <Text className="text-xs text-slate font-medium">
-                  Original money lent out vs money that returned
+                  {t("analytics.principalHealthSubtitle")}
                 </Text>
               </View>
               <View
@@ -445,16 +449,16 @@ export default function AnalyticsScreen() {
               }}
             >
               <View className="flex-row items-center">
-                {/* Puhunan sa Gawas */}
+                {/* Principal Out */}
                 <View className="flex-1 min-w-0 pr-3">
                   <Text
                     numberOfLines={1}
                     adjustsFontSizeToFit
-                    minimumFontScale={0.8}
+                    minimumFontScale={0.75}
                     className="text-[11px] font-extrabold uppercase tracking-wide mb-0.5"
                     style={{ color: "#78350F" }}
                   >
-                    Puhunan sa Gawas
+                    {t("analytics.principalOut")}
                   </Text>
                   <Text
                     style={{ fontVariant: ["tabular-nums"] }}
@@ -469,7 +473,7 @@ export default function AnalyticsScreen() {
                     className="text-[11px] font-medium mt-0.5"
                     style={{ color: "#4A6157" }}
                   >
-                    Still with borrowers
+                    {t("analytics.stillWithBorrowers")}
                   </Text>
                 </View>
 
@@ -478,15 +482,15 @@ export default function AnalyticsScreen() {
                   style={{ backgroundColor: "#D5ECDD" }}
                 />
 
-                {/* Puhunan Nabawi */}
+                {/* Capital Recovered */}
                 <View className="flex-1 min-w-0 pl-3">
                   <Text
                     numberOfLines={1}
                     adjustsFontSizeToFit
-                    minimumFontScale={0.8}
+                    minimumFontScale={0.75}
                     className="text-[11px] font-extrabold text-forest-900 uppercase tracking-wide mb-0.5"
                   >
-                    Puhunan Nabawi
+                    {t("analytics.capitalRecovered")}
                   </Text>
                   <Text
                     style={{ fontVariant: ["tabular-nums"] }}
@@ -501,7 +505,7 @@ export default function AnalyticsScreen() {
                     className="text-[11px] font-medium mt-0.5"
                     style={{ color: "#4A6157" }}
                   >
-                    Back in your pocket
+                    {t("analytics.backInPocket")}
                   </Text>
                 </View>
               </View>
@@ -520,10 +524,13 @@ export default function AnalyticsScreen() {
                 <View className="flex-row justify-between items-center gap-2">
                   <View className="flex-1 min-w-0 flex-row items-baseline gap-1">
                     <Text
-                      className="text-xs font-medium shrink-0"
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.72}
+                      className="text-xs font-medium shrink"
                       style={{ color: "#4A6157" }}
                     >
-                      Principal Lent:
+                      {t("analytics.principalLentLabel")}
                     </Text>
                     <Text
                       numberOfLines={1}
@@ -535,15 +542,22 @@ export default function AnalyticsScreen() {
                       {formatPHP(totalPrincipalLentMinor)}
                     </Text>
                   </View>
-                  <Text className="text-xs font-black text-bai shrink-0">
-                    {capitalRecoveryPercent}% Recovered
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.78}
+                    className="text-xs font-black text-bai shrink-0"
+                  >
+                    {t("analytics.percentRecovered", {
+                      pct: capitalRecoveryPercent,
+                    })}
                   </Text>
                 </View>
               </View>
             </View>
           </View>
 
-          {/* Tubo (Profit) Breakdown Card */}
+          {/* Interest Breakdown Card */}
           <View
             style={[analyticsStyles.cardShadow, { borderColor: "#95CCA7" }]}
             className="rounded-2xl bg-white border overflow-hidden"
@@ -551,10 +565,10 @@ export default function AnalyticsScreen() {
             <View className="px-4 pt-4 pb-3 flex-row justify-between items-center bg-white">
               <View className="flex-1 pr-2">
                 <Text className="text-base font-black text-forest-900">
-                  Tubo (Profit) Breakdown
+                  {t("analytics.interestBreakdownTitle")}
                 </Text>
                 <Text className="text-xs text-slate font-medium">
-                  Collected earnings vs remaining expected interest
+                  {t("analytics.interestBreakdownSubtitle")}
                 </Text>
               </View>
               <View
@@ -577,15 +591,15 @@ export default function AnalyticsScreen() {
               }}
             >
               <View className="flex-row items-center">
-                {/* Tubo Nadawat */}
+                {/* Profit Earned */}
                 <View className="flex-1 min-w-0 pr-3">
                   <Text
                     numberOfLines={1}
                     adjustsFontSizeToFit
-                    minimumFontScale={0.8}
+                    minimumFontScale={0.75}
                     className="text-[11px] font-extrabold text-forest-900 uppercase tracking-wide mb-0.5"
                   >
-                    Tubo Nadawat
+                    {t("analytics.profitEarnedLabel")}
                   </Text>
                   <Text
                     style={{ fontVariant: ["tabular-nums"] }}
@@ -600,7 +614,7 @@ export default function AnalyticsScreen() {
                     className="text-[11px] font-medium mt-0.5"
                     style={{ color: "#4A6157" }}
                   >
-                    Collected profit
+                    {t("analytics.collectedProfit")}
                   </Text>
                 </View>
 
@@ -609,16 +623,16 @@ export default function AnalyticsScreen() {
                   style={{ backgroundColor: "#D5ECDD" }}
                 />
 
-                {/* Tubo Paabuton */}
+                {/* Pending Interest */}
                 <View className="flex-1 min-w-0 pl-3">
                   <Text
                     numberOfLines={1}
                     adjustsFontSizeToFit
-                    minimumFontScale={0.8}
+                    minimumFontScale={0.75}
                     className="text-[11px] font-extrabold uppercase tracking-wide mb-0.5"
                     style={{ color: "#4A6157" }}
                   >
-                    Tubo Paabuton
+                    {t("analytics.pendingInterest")}
                   </Text>
                   <Text
                     style={{ fontVariant: ["tabular-nums"] }}
@@ -633,7 +647,7 @@ export default function AnalyticsScreen() {
                     className="text-[11px] font-medium mt-0.5"
                     style={{ color: "#4A6157" }}
                   >
-                    Pending upon full pay
+                    {t("analytics.pendingUponFullPay")}
                   </Text>
                 </View>
               </View>
@@ -652,10 +666,13 @@ export default function AnalyticsScreen() {
                 <View className="flex-row justify-between items-center gap-2">
                   <View className="flex-1 min-w-0 flex-row items-baseline gap-1">
                     <Text
-                      className="text-xs font-medium shrink-0"
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.72}
+                      className="text-xs font-medium shrink"
                       style={{ color: "#4A6157" }}
                     >
-                      Expected Profit:
+                      {t("analytics.expectedProfitLabel")}
                     </Text>
                     <Text
                       numberOfLines={1}
@@ -667,8 +684,15 @@ export default function AnalyticsScreen() {
                       {formatPHP(totalProjectedProfitMinor)}
                     </Text>
                   </View>
-                  <Text className="text-xs font-black text-bai shrink-0">
-                    {totalProfitRealizedPercent}% Realized
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.78}
+                    className="text-xs font-black text-bai shrink-0"
+                  >
+                    {t("analytics.percentRealized", {
+                      pct: totalProfitRealizedPercent,
+                    })}
                   </Text>
                 </View>
               </View>
@@ -678,7 +702,7 @@ export default function AnalyticsScreen() {
           {/* Portfolio Status 4-Grid */}
           <View className="gap-2.5">
             <Text className="text-base font-black text-forest-900">
-              Loan Portfolio Overview
+              {t("analytics.portfolioTitle")}
             </Text>
 
             <View className="flex-row gap-3">
@@ -690,10 +714,10 @@ export default function AnalyticsScreen() {
                   <Text
                     numberOfLines={1}
                     adjustsFontSizeToFit
-                    minimumFontScale={0.85}
+                    minimumFontScale={0.8}
                     className="flex-1 min-w-0 text-xs text-slate font-medium"
                   >
-                    Total Released
+                    {t("analytics.totalReleased")}
                   </Text>
                   <Ionicons
                     name="documents-outline"
@@ -708,7 +732,12 @@ export default function AnalyticsScreen() {
                   {validLoans.length}
                 </Text>
                 <Text className="text-[11px] text-slate mt-0.5">
-                  {borrowers.length} total debtors
+                  {t(
+                    borrowers.length === 1
+                      ? "analytics.totalBorrowersOne"
+                      : "analytics.totalBorrowersMany",
+                    { count: borrowers.length },
+                  )}
                 </Text>
               </View>
 
@@ -720,10 +749,10 @@ export default function AnalyticsScreen() {
                   <Text
                     numberOfLines={1}
                     adjustsFontSizeToFit
-                    minimumFontScale={0.85}
+                    minimumFontScale={0.8}
                     className="flex-1 min-w-0 text-xs text-slate font-medium"
                   >
-                    Fully Settled
+                    {t("analytics.fullySettled")}
                   </Text>
                   <Ionicons
                     name="checkmark-circle-outline"
@@ -738,7 +767,7 @@ export default function AnalyticsScreen() {
                   {settledLoansCount}
                 </Text>
                 <Text className="text-[11px] text-emerald-800 font-medium mt-0.5">
-                  100% paid off
+                  {t("analytics.paidOff100")}
                 </Text>
               </View>
             </View>
@@ -752,10 +781,10 @@ export default function AnalyticsScreen() {
                   <Text
                     numberOfLines={1}
                     adjustsFontSizeToFit
-                    minimumFontScale={0.85}
+                    minimumFontScale={0.8}
                     className="flex-1 min-w-0 text-xs text-slate font-medium"
                   >
-                    Currently Active
+                    {t("analytics.currentlyActive")}
                   </Text>
                   <Ionicons
                     name="time-outline"
@@ -793,10 +822,10 @@ export default function AnalyticsScreen() {
                   <Text
                     numberOfLines={1}
                     adjustsFontSizeToFit
-                    minimumFontScale={0.85}
+                    minimumFontScale={0.8}
                     className="flex-1 min-w-0 text-xs text-slate font-medium"
                   >
-                    Overdue Risk
+                    {t("analytics.overdueRisk")}
                   </Text>
                   <Ionicons
                     name="alert-circle-outline"
@@ -825,7 +854,7 @@ export default function AnalyticsScreen() {
                 >
                   {overdueLoansCount > 0
                     ? formatPHP(overdueBalanceMinor)
-                    : "No overdue debt"}
+                    : t("analytics.noOverdueDebt")}
                 </Text>
               </View>
             </View>
@@ -846,17 +875,22 @@ export default function AnalyticsScreen() {
             <View className="flex-1">
               <Text className="text-xs font-black text-forest-900">
                 {overdueLoansCount > 0
-                  ? "Pahinumdom sa Negosyo, Bai"
+                  ? t("analytics.adviceOverdueTitle")
                   : validLoans.length === 0
-                    ? "Pagsugod og Pautang"
-                    : "Nindot ang Dagan!"}
+                    ? t("analytics.adviceEmptyTitle")
+                    : t("analytics.adviceHealthyTitle")}
               </Text>
               <Text className="text-[11px] text-forest-900/80 font-medium mt-0.5 leading-4">
                 {overdueLoansCount > 0
-                  ? `Adunay ${overdueLoansCount} ka overdue nga pautang. Kobrahon una ang puhunan aron dili mabitin ang pondo.`
+                  ? t(
+                      overdueLoansCount === 1
+                        ? "analytics.adviceOverdueBodyOne"
+                        : "analytics.adviceOverdueBodyMany",
+                      { count: overdueLoansCount },
+                    )
                   : validLoans.length === 0
-                    ? "Ilista ang imong unang pautang aron makita ang tubo ug puhunan dinhi."
-                    : "Nagbalik ang imong puhunan ug nakatubo na. Ipadayon ang pagrekord sa mga bayad pirmi!"}
+                    ? t("analytics.adviceEmptyBody")
+                    : t("analytics.adviceHealthyBody")}
               </Text>
             </View>
           </View>
