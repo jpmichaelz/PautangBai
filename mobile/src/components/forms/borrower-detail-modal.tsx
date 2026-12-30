@@ -133,18 +133,21 @@ export function BorrowerDetailModal({
 
         <SafeAreaView className="flex-1" edges={["top", "bottom"]}>
           {/* Header */}
-          <View className="flex-row items-center justify-between px-4 py-3">
+          <View className="flex-row items-center justify-between gap-2 px-4 py-3">
             <Pressable
               onPress={onClose}
               hitSlop={10}
-              className="w-10 h-10 rounded-full bg-white border border-border items-center justify-center active:opacity-75"
+              className="w-10 h-10 rounded-full bg-white border border-border items-center justify-center active:opacity-75 shrink-0"
               accessibilityRole="button"
               accessibilityLabel="Close borrower details"
             >
               <Ionicons name="close" size={20} color="#173D35" />
             </Pressable>
 
-            <Text className="text-base font-extrabold text-forest-900">
+            <Text
+              numberOfLines={1}
+              className="flex-1 text-center text-base font-extrabold text-forest-900"
+            >
               Borrower Details
             </Text>
 
@@ -152,7 +155,7 @@ export function BorrowerDetailModal({
               <Pressable
                 onPress={() => onEditBorrower(borrower)}
                 hitSlop={10}
-                className="h-10 px-3.5 rounded-full bg-white border border-border flex-row items-center gap-1.5 active:opacity-75"
+                className="h-10 px-3.5 rounded-full bg-white border border-border flex-row items-center gap-1.5 active:opacity-75 shrink-0"
                 accessibilityRole="button"
                 accessibilityLabel={`Edit ${borrower.name}`}
               >
@@ -162,7 +165,7 @@ export function BorrowerDetailModal({
                 </Text>
               </Pressable>
             ) : (
-              <View className="w-10" />
+              <View className="w-10 shrink-0" />
             )}
           </View>
 
@@ -207,16 +210,19 @@ export function BorrowerDetailModal({
                 }}
               >
                 <View className="flex-row items-center justify-between gap-2">
-                  <View className="flex-row items-center gap-2.5 flex-1">
+                  <View className="flex-row items-center gap-2.5 flex-1 min-w-0">
                     <Ionicons name="call-outline" size={16} color={Colors.light.primary} />
-                    <Text className="text-sm font-semibold text-ink">
+                    <Text
+                      numberOfLines={1}
+                      className="flex-1 text-sm font-semibold text-ink"
+                    >
                       {borrower.phone || "No phone number"}
                     </Text>
                   </View>
                   {borrower.phone ? (
                     <Pressable
                       onPress={handleCall}
-                      className="min-h-[36px] px-3.5 py-1.5 rounded-full bg-forest-900 active:opacity-85 flex-row items-center gap-1.5"
+                      className="min-h-[36px] px-3.5 py-1.5 rounded-full bg-forest-900 active:opacity-85 flex-row items-center gap-1.5 shrink-0"
                       accessibilityRole="button"
                       accessibilityLabel={`Call ${borrower.name}`}
                     >
@@ -281,11 +287,29 @@ export function BorrowerDetailModal({
 
             {/* Aggregate Financial Summary */}
             <View className="rounded-3xl p-5 bg-forest-900 shadow-xs gap-3.5">
-              <View>
-                <Text className="text-mint/80 text-xs font-semibold uppercase tracking-wider">
-                  Total Remaining Balance
-                </Text>
+              <View className="gap-1">
+                <View className="flex-row items-center justify-between gap-2">
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
+                    className="flex-1 min-w-0 text-mint/80 text-xs font-semibold uppercase tracking-wider"
+                  >
+                    Remaining Balance
+                  </Text>
+                  <View className="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 shrink-0">
+                    <Text
+                      style={{ fontVariant: ["tabular-nums"] }}
+                      className="text-[11px] font-bold text-mint"
+                    >
+                      {activeCount} active · {settledCount} paid
+                    </Text>
+                  </View>
+                </View>
                 <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.72}
                   style={{ fontVariant: ["tabular-nums"] }}
                   className="text-emerald-400 text-2xl font-black mt-0.5"
                 >
@@ -294,39 +318,39 @@ export function BorrowerDetailModal({
               </View>
 
               <View className="flex-row items-center pt-3 border-t border-white/15">
-                <View className="flex-1">
-                  <Text className="text-mint/80 text-[11px] font-semibold">
+                <View className="flex-1 min-w-0">
+                  <Text
+                    numberOfLines={1}
+                    className="text-mint/80 text-[11px] font-semibold"
+                  >
                     Total Borrowed
                   </Text>
                   <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
                     style={{ fontVariant: ["tabular-nums"] }}
-                    className="text-white text-sm font-extrabold mt-0.5"
+                    className="text-white text-base font-extrabold mt-0.5"
                   >
                     {formatPHP(totalOwedMinor)}
                   </Text>
                 </View>
                 <View className="w-px h-8 bg-white/15 mx-3" />
-                <View className="flex-1">
-                  <Text className="text-mint/80 text-[11px] font-semibold">
+                <View className="flex-1 min-w-0">
+                  <Text
+                    numberOfLines={1}
+                    className="text-mint/80 text-[11px] font-semibold"
+                  >
                     Total Paid
                   </Text>
                   <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
                     style={{ fontVariant: ["tabular-nums"] }}
-                    className="text-white text-sm font-extrabold mt-0.5"
+                    className="text-white text-base font-extrabold mt-0.5"
                   >
                     {formatPHP(totalPaidMinor)}
-                  </Text>
-                </View>
-                <View className="w-px h-8 bg-white/15 mx-3" />
-                <View>
-                  <Text className="text-mint/80 text-[11px] font-semibold">
-                    Loans
-                  </Text>
-                  <Text
-                    style={{ fontVariant: ["tabular-nums"] }}
-                    className="text-white text-sm font-extrabold mt-0.5"
-                  >
-                    {activeCount} active • {settledCount} paid
                   </Text>
                 </View>
               </View>
@@ -383,11 +407,14 @@ export function BorrowerDetailModal({
                     }`}
                   >
                     <View className="flex-row items-center justify-between gap-2">
-                      <Text className="text-xs font-semibold text-slate">
+                      <Text
+                        numberOfLines={1}
+                        className="flex-1 min-w-0 text-xs font-semibold text-slate"
+                      >
                         Lent {formatReadableDate(loan.loan_date)}
                       </Text>
                       <View
-                        className={`px-2.5 py-0.5 rounded-full ${
+                        className={`px-2.5 py-0.5 rounded-full shrink-0 ${
                           balance.isPaid
                             ? "bg-emerald-100"
                             : balance.isOverdue
@@ -413,10 +440,13 @@ export function BorrowerDetailModal({
                       </View>
                     </View>
 
-                    <View className="flex-row items-baseline justify-between">
+                    <View className="flex-row items-baseline justify-between gap-2">
                       <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.75}
                         style={{ fontVariant: ["tabular-nums"] }}
-                        className={`text-lg font-black ${
+                        className={`flex-1 min-w-0 text-lg font-black ${
                           balance.isPaid
                             ? "text-emerald-700"
                             : balance.isOverdue
@@ -432,7 +462,7 @@ export function BorrowerDetailModal({
                       </Text>
                       <Text
                         style={{ fontVariant: ["tabular-nums"] }}
-                        className="text-xs font-bold text-slate"
+                        className="text-xs font-bold text-slate shrink-0"
                       >
                         {percentPaid}% repaid
                       </Text>

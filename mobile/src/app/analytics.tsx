@@ -7,7 +7,7 @@ import {
   RefreshControl,
   StyleSheet,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSQLiteContext } from "expo-sqlite";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter, useFocusEffect, useNavigation } from "expo-router";
@@ -31,6 +31,7 @@ import PautangBaiLogo from "@/assets/images/PAUTANGBAI_LOGO.svg";
 import { Colors } from "@/constants/theme";
 
 export default function AnalyticsScreen() {
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const router = useRouter();
   const db = useSQLiteContext();
@@ -252,7 +253,7 @@ export default function AnalyticsScreen() {
           contentContainerStyle={{
             paddingHorizontal: 16,
             paddingTop: 8,
-            paddingBottom: 110,
+            paddingBottom: Math.max(insets.bottom, 12) + 108,
             gap: 14,
           }}
           refreshControl={
@@ -265,26 +266,39 @@ export default function AnalyticsScreen() {
           }
         >
           {/* Hero Profit Card: Tubo Nadawat (Profit in Hand) */}
-          <View className="rounded-3xl p-6 bg-forest-900">
-            <View className="flex-row items-center justify-between mb-3">
-              <View className="flex-row items-center px-2.5 py-1 rounded-full bg-white/10">
-                <Text className="text-mint text-[10px] font-black tracking-widest uppercase">
-                  TUBO UG PUHUNAN SUMMARY
+          <View className="rounded-3xl p-5 bg-forest-900">
+            <View className="flex-row items-center justify-between gap-2 mb-3">
+              <View className="flex-row items-center px-2.5 py-1 rounded-full bg-white/10 shrink min-w-0">
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                  className="shrink text-mint text-[10px] font-black tracking-wider uppercase"
+                >
+                  TUBO &amp; PUHUNAN
                 </Text>
               </View>
 
-              <View className="flex-row items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/20">
+              <View className="flex-row items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/20 shrink-0">
                 <Ionicons name="arrow-up" size={12} color="#75C99C" />
-                <Text className="text-[11px] font-extrabold text-mint">
+                <Text
+                  numberOfLines={1}
+                  className="text-[11px] font-extrabold text-mint"
+                >
                   +{totalRoiPercent}% Tubo
                 </Text>
               </View>
             </View>
 
             <View className="flex-row items-center gap-3 mb-4">
-              <View className="flex-1">
-                <Text className="text-mint/80 text-[11px] font-extrabold tracking-widest uppercase mb-1">
-                  Tubo Nadawat (Profit Collected)
+              <View className="flex-1 min-w-0">
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                  className="text-mint/85 text-[11px] font-extrabold tracking-wider uppercase mb-1"
+                >
+                  Tubo Nadawat · Profit
                 </Text>
                 <RollingNumber
                   value={totalInterestEarnedMinor}
@@ -294,13 +308,20 @@ export default function AnalyticsScreen() {
                   Cash profit already received in your hand
                 </Text>
               </View>
-              <Frog mood="celebrate" size={72} />
+              <View className="shrink-0">
+                <Frog mood="celebrate" size={64} />
+              </View>
             </View>
 
             {/* Bottom 3-Metric Bar */}
             <View className="flex-row pt-3.5 border-t border-white/15">
-              <View className="flex-1">
-                <Text className="text-mint text-[11px] font-semibold mb-0.5">
+              <View className="flex-1 min-w-0">
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                  className="text-mint text-[11px] font-semibold mb-0.5"
+                >
                   Puhunan Nabawi
                 </Text>
                 <Text
@@ -316,8 +337,13 @@ export default function AnalyticsScreen() {
 
               <View className="w-px bg-white/15 mx-3" />
 
-              <View className="flex-1">
-                <Text className="text-mint text-[11px] font-semibold mb-0.5">
+              <View className="flex-1 min-w-0">
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                  className="text-mint text-[11px] font-semibold mb-0.5"
+                >
                   Tubo Paabuton
                 </Text>
                 <RollingNumber
@@ -335,11 +361,16 @@ export default function AnalyticsScreen() {
           <View className="flex-row gap-3">
             <View
               style={[analyticsStyles.cardShadow, { borderColor: "#95CCA7" }]}
-              className="flex-1 p-4 rounded-2xl bg-white border"
+              className="flex-1 min-w-0 p-3.5 rounded-2xl bg-white border"
             >
               <View className="flex-row items-center gap-1.5 mb-1">
-                <View className="w-2 h-2 rounded-full bg-emerald-600" />
-                <Text className="text-[11px] font-bold text-slate uppercase">
+                <View className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" />
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                  className="flex-1 text-[10.5px] font-bold text-slate uppercase"
+                >
                   Total Nadawat
                 </Text>
               </View>
@@ -354,11 +385,16 @@ export default function AnalyticsScreen() {
 
             <View
               style={[analyticsStyles.cardShadow, { borderColor: "#95CCA7" }]}
-              className="flex-1 p-4 rounded-2xl bg-white border"
+              className="flex-1 min-w-0 p-3.5 rounded-2xl bg-white border"
             >
               <View className="flex-row items-center gap-1.5 mb-1">
-                <View className="w-2 h-2 rounded-full bg-amber-500" />
-                <Text className="text-[11px] font-bold text-slate uppercase">
+                <View className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                  className="flex-1 text-[10.5px] font-bold text-slate uppercase"
+                >
                   Total Kobrahonon
                 </Text>
               </View>
@@ -410,8 +446,11 @@ export default function AnalyticsScreen() {
             >
               <View className="flex-row items-center">
                 {/* Puhunan sa Gawas */}
-                <View className="flex-1 pr-3">
+                <View className="flex-1 min-w-0 pr-3">
                   <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
                     className="text-[11px] font-extrabold uppercase tracking-wide mb-0.5"
                     style={{ color: "#78350F" }}
                   >
@@ -421,6 +460,8 @@ export default function AnalyticsScreen() {
                     style={{ fontVariant: ["tabular-nums"] }}
                     className="text-lg font-black text-ink"
                     numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
                   >
                     {formatPHP(outstandingCapitalMinor)}
                   </Text>
@@ -438,14 +479,21 @@ export default function AnalyticsScreen() {
                 />
 
                 {/* Puhunan Nabawi */}
-                <View className="flex-1 pl-3">
-                  <Text className="text-[11px] font-extrabold text-forest-900 uppercase tracking-wide mb-0.5">
+                <View className="flex-1 min-w-0 pl-3">
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                    className="text-[11px] font-extrabold text-forest-900 uppercase tracking-wide mb-0.5"
+                  >
                     Puhunan Nabawi
                   </Text>
                   <Text
                     style={{ fontVariant: ["tabular-nums"] }}
                     className="text-lg font-black text-emerald-800"
                     numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
                   >
                     {formatPHP(totalPrincipalPaidMinor)}
                   </Text>
@@ -469,17 +517,25 @@ export default function AnalyticsScreen() {
                     style={{ width: `${capitalRecoveryPercent}%` }}
                   />
                 </View>
-                <View className="flex-row justify-between items-center">
-                  <Text
-                    className="text-xs font-medium"
-                    style={{ color: "#4A6157" }}
-                  >
-                    Total Principal Lent:{" "}
-                    <Text className="font-bold text-ink">
+                <View className="flex-row justify-between items-center gap-2">
+                  <View className="flex-1 min-w-0 flex-row items-baseline gap-1">
+                    <Text
+                      className="text-xs font-medium shrink-0"
+                      style={{ color: "#4A6157" }}
+                    >
+                      Principal Lent:
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.78}
+                      style={{ fontVariant: ["tabular-nums"] }}
+                      className="flex-1 min-w-0 text-xs font-bold text-ink"
+                    >
                       {formatPHP(totalPrincipalLentMinor)}
                     </Text>
-                  </Text>
-                  <Text className="text-xs font-black text-bai">
+                  </View>
+                  <Text className="text-xs font-black text-bai shrink-0">
                     {capitalRecoveryPercent}% Recovered
                   </Text>
                 </View>
@@ -522,14 +578,21 @@ export default function AnalyticsScreen() {
             >
               <View className="flex-row items-center">
                 {/* Tubo Nadawat */}
-                <View className="flex-1 pr-3">
-                  <Text className="text-[11px] font-extrabold text-forest-900 uppercase tracking-wide mb-0.5">
+                <View className="flex-1 min-w-0 pr-3">
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                    className="text-[11px] font-extrabold text-forest-900 uppercase tracking-wide mb-0.5"
+                  >
                     Tubo Nadawat
                   </Text>
                   <Text
                     style={{ fontVariant: ["tabular-nums"] }}
                     className="text-lg font-black text-forest-900"
                     numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
                   >
                     {formatPHP(totalInterestEarnedMinor)}
                   </Text>
@@ -547,8 +610,11 @@ export default function AnalyticsScreen() {
                 />
 
                 {/* Tubo Paabuton */}
-                <View className="flex-1 pl-3">
+                <View className="flex-1 min-w-0 pl-3">
                   <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
                     className="text-[11px] font-extrabold uppercase tracking-wide mb-0.5"
                     style={{ color: "#4A6157" }}
                   >
@@ -558,6 +624,8 @@ export default function AnalyticsScreen() {
                     style={{ fontVariant: ["tabular-nums"] }}
                     className="text-lg font-black text-ink"
                     numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
                   >
                     {formatPHP(uncollectedInterestMinor)}
                   </Text>
@@ -581,17 +649,25 @@ export default function AnalyticsScreen() {
                     style={{ width: `${totalProfitRealizedPercent}%` }}
                   />
                 </View>
-                <View className="flex-row justify-between items-center">
-                  <Text
-                    className="text-xs font-medium"
-                    style={{ color: "#4A6157" }}
-                  >
-                    Total Expected Profit:{" "}
-                    <Text className="font-bold text-ink">
+                <View className="flex-row justify-between items-center gap-2">
+                  <View className="flex-1 min-w-0 flex-row items-baseline gap-1">
+                    <Text
+                      className="text-xs font-medium shrink-0"
+                      style={{ color: "#4A6157" }}
+                    >
+                      Expected Profit:
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.78}
+                      style={{ fontVariant: ["tabular-nums"] }}
+                      className="flex-1 min-w-0 text-xs font-bold text-ink"
+                    >
                       {formatPHP(totalProjectedProfitMinor)}
                     </Text>
-                  </Text>
-                  <Text className="text-xs font-black text-bai">
+                  </View>
+                  <Text className="text-xs font-black text-bai shrink-0">
                     {totalProfitRealizedPercent}% Realized
                   </Text>
                 </View>
@@ -608,10 +684,15 @@ export default function AnalyticsScreen() {
             <View className="flex-row gap-3">
               <View
                 style={[analyticsStyles.cardShadow, { borderColor: "#95CCA7" }]}
-                className="flex-1 p-4 rounded-2xl bg-white border"
+                className="flex-1 min-w-0 p-4 rounded-2xl bg-white border"
               >
-                <View className="flex-row justify-between items-center mb-1">
-                  <Text className="text-xs text-slate font-medium">
+                <View className="flex-row justify-between items-center gap-1.5 mb-1">
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.85}
+                    className="flex-1 min-w-0 text-xs text-slate font-medium"
+                  >
                     Total Released
                   </Text>
                   <Ionicons
@@ -633,10 +714,15 @@ export default function AnalyticsScreen() {
 
               <View
                 style={[analyticsStyles.cardShadow, { borderColor: "#95CCA7" }]}
-                className="flex-1 p-4 rounded-2xl bg-white border"
+                className="flex-1 min-w-0 p-4 rounded-2xl bg-white border"
               >
-                <View className="flex-row justify-between items-center mb-1">
-                  <Text className="text-xs text-slate font-medium">
+                <View className="flex-row justify-between items-center gap-1.5 mb-1">
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.85}
+                    className="flex-1 min-w-0 text-xs text-slate font-medium"
+                  >
                     Fully Settled
                   </Text>
                   <Ionicons
@@ -660,10 +746,15 @@ export default function AnalyticsScreen() {
             <View className="flex-row gap-3">
               <View
                 style={[analyticsStyles.cardShadow, { borderColor: "#95CCA7" }]}
-                className="flex-1 p-4 rounded-2xl bg-white border"
+                className="flex-1 min-w-0 p-4 rounded-2xl bg-white border"
               >
-                <View className="flex-row justify-between items-center mb-1">
-                  <Text className="text-xs text-slate font-medium">
+                <View className="flex-row justify-between items-center gap-1.5 mb-1">
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.85}
+                    className="flex-1 min-w-0 text-xs text-slate font-medium"
+                  >
                     Currently Active
                   </Text>
                   <Ionicons
@@ -679,6 +770,9 @@ export default function AnalyticsScreen() {
                   {activeLoansCount}
                 </Text>
                 <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
                   style={{ fontVariant: ["tabular-nums"] }}
                   className="text-[11px] text-slate mt-0.5"
                 >
@@ -693,10 +787,15 @@ export default function AnalyticsScreen() {
                     borderColor: overdueLoansCount > 0 ? "#E5A8A8" : "#95CCA7",
                   },
                 ]}
-                className="flex-1 p-4 rounded-2xl bg-white border"
+                className="flex-1 min-w-0 p-4 rounded-2xl bg-white border"
               >
-                <View className="flex-row justify-between items-center mb-1">
-                  <Text className="text-xs text-slate font-medium">
+                <View className="flex-row justify-between items-center gap-1.5 mb-1">
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.85}
+                    className="flex-1 min-w-0 text-xs text-slate font-medium"
+                  >
                     Overdue Risk
                   </Text>
                   <Ionicons
@@ -718,6 +817,9 @@ export default function AnalyticsScreen() {
                   {overdueLoansCount}
                 </Text>
                 <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
                   style={{ fontVariant: ["tabular-nums"] }}
                   className="text-[11px] text-slate mt-0.5"
                 >

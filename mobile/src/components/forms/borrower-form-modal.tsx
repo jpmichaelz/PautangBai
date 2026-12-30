@@ -1,5 +1,12 @@
-import { useState, useEffect, type ComponentProps } from "react";
 import {
+  useState,
+  useEffect,
+  useRef,
+  type ComponentProps,
+  type ComponentRef,
+} from "react";
+import {
+  AccessibilityInfo,
   View,
   Text,
   TextInput,
@@ -11,6 +18,7 @@ import {
   Keyboard,
   StyleSheet,
 } from "react-native";
+import Animated from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useSQLiteContext } from "expo-sqlite";
 import { Ionicons } from "@expo/vector-icons";
@@ -21,9 +29,12 @@ import { calculateLoanBalance } from "@/services/balance/calculateBalance";
 import { Borrower } from "@/types/database";
 import { Frog, FrogMood } from "@/components/frog";
 import { FeedbackModal } from "@/components/feedback-modal";
+import { showFrogConfirmation } from "@/components/frog-confirmation";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { generateUUID } from "@/services/uuid";
 import { enforceImmersiveSystemBars } from "@/utils/system-bars";
+import { useShake } from "@/hooks/use-shake";
+import { AnimatedPressable } from "@/components/animated-pressable";
 
 interface BorrowerFormModalProps {
   visible: boolean;
@@ -57,6 +68,17 @@ export function BorrowerFormModal({
   const db = useSQLiteContext();
   const isEditing = Boolean(editingBorrower);
 
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const nameInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const phoneInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const fieldYRef = useRef<{ name: number; phone: number }>({
+    name: 0,
+    phone: 0,
+  });
+  const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const nameShake = useShake();
+  const phoneShake = useShake();
+
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
@@ -64,7 +86,10 @@ export function BorrowerFormModal({
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [showMoreDetails, setShowMoreDetails] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showValidation, setShowValidation] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{
+    name?: string;
+    phone?: string;
+  }>({});
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [feedback, setFeedback] = useState<{
     visible: boolean;
@@ -76,6 +101,34 @@ export function BorrowerFormModal({
     savedBorrower?: Borrower;
   } | null>(null);
 
+  const clearFocusTimer = () => {
+    if (focusTimerRef.current) {
+      clearTimeout(focusTimerRef.current);
+      focusTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => clearFocusTimer, []);
+
+  const focusInvalidField = (
+    field: "name" | "phone",
+    triggerShake: () => void,
+    inputRef: React.RefObject<ComponentRef<typeof TextInput> | null>,
+    message: string,
+  ) => {
+    clearFocusTimer();
+    scrollRef.current?.scrollTo({
+      y: Math.max(0, fieldYRef.current[field] - 24),
+      animated: true,
+    });
+    AccessibilityInfo.announceForAccessibility(message);
+    focusTimerRef.current = setTimeout(() => {
+      focusTimerRef.current = null;
+      triggerShake();
+      inputRef.current?.focus();
+    }, 180);
+  };
+
   const resetForm = () => {
     setName("");
     setPhone("");
@@ -83,7 +136,7 @@ export function BorrowerFormModal({
     setNotes("");
     setSelectedTag(null);
     setShowMoreDetails(false);
-    setShowValidation(false);
+    setFieldErrors({});
     setIsDeleteConfirmOpen(false);
     setIsSubmitting(false);
   };
@@ -95,6 +148,9 @@ export function BorrowerFormModal({
       setName(editingBorrower.name || "");
       setPhone(editingBorrower.phone || "");
       setAddress(editingBorrower.address || "");
+      setFieldErrors({});
+      setIsDeleteConfirmOpen(false);
+      setFeedback(null);
 
       const rawNotes = editingBorrower.notes || "";
       const tagMatch = rawNotes.match(/^\[(.*?)\]\s*(.*)$/s);
@@ -117,17 +173,21 @@ export function BorrowerFormModal({
 
   const handleClose = () => {
     if (isSubmitting) return;
+    clearFocusTimer();
     resetForm();
     onClose();
   };
 
   const handleFeedbackClose = () => {
+    const wasSuccess = feedback?.type === "success";
     const saved = feedback?.savedBorrower;
     setFeedback(null);
-    resetForm();
-    onClose();
-    if (saved) {
-      onSuccess?.(saved);
+    if (wasSuccess) {
+      resetForm();
+      onClose();
+      if (saved) {
+        onSuccess?.(saved);
+      }
     }
   };
 
@@ -149,16 +209,9 @@ export function BorrowerFormModal({
     if (isSubmitting) return;
 
     if (!name.trim()) {
-      setShowValidation(true);
-      setFeedback({
-        visible: true,
-        type: "error",
-        mood: "thinking",
-        title: "Kinahanglan og Ngalan",
-        message:
-          "Palihug ibutang ang kompletong ngalan sa mangungutang una kini i-save.",
-        buttonText: "Ibutang ang Ngalan",
-      });
+      const msg = "Palihug ibutang ang kompletong ngalan sa mangungutang.";
+      setFieldErrors((prev) => ({ ...prev, name: msg }));
+      focusInvalidField("name", nameShake.triggerShake, nameInputRef, msg);
       return;
     }
 
@@ -166,19 +219,15 @@ export function BorrowerFormModal({
     if (trimmedPhone) {
       const digitsOnly = trimmedPhone.replace(/[^0-9]/g, "");
       if (digitsOnly.length < 10 || digitsOnly.length > 12) {
-        setShowValidation(true);
-        setFeedback({
-          visible: true,
-          type: "error",
-          mood: "thinking",
-          title: "Sayop ang Phone Number",
-          message:
-            "Palihug ibutang ang insaktong 11-digit mobile number (pananglitan: 09171234567 o +639171234567).",
-          buttonText: "Tarunga ang Numero",
-        });
+        const msg =
+          "Ibutang ang insaktong 10–12 digit number (e.g. 09171234567).";
+        setFieldErrors((prev) => ({ ...prev, phone: msg }));
+        focusInvalidField("phone", phoneShake.triggerShake, phoneInputRef, msg);
         return;
       }
     }
+
+    setFieldErrors({});
 
     Keyboard.dismiss();
     setIsSubmitting(true);
@@ -203,14 +252,15 @@ export function BorrowerFormModal({
           updated_at: new Date().toISOString(),
         };
 
-        setFeedback({
-          visible: true,
+        resetForm();
+        onClose();
+        onSuccess?.(updatedBorrower);
+        showFrogConfirmation({
           type: "success",
-          mood: "celebrate",
+          mood: "happy",
           title: "Borrower Updated!",
           message: `${updatedBorrower.name}'s profile has been updated.`,
-          buttonText: "Human na (Done)",
-          savedBorrower: updatedBorrower,
+          delayMs: Platform.OS === "ios" ? 320 : 180,
         });
       } else {
         const id = generateUUID();
@@ -225,15 +275,28 @@ export function BorrowerFormModal({
           status: "active",
         });
 
-        setFeedback({
-          visible: true,
-          type: "success",
-          mood: "celebrate",
-          title: "Borrower Added!",
-          message: `${savedBorrower.name} has been added to your borrower directory.`,
-          buttonText: "Done",
-          savedBorrower,
-        });
+        if (onAddTransaction) {
+          setFeedback({
+            visible: true,
+            type: "success",
+            mood: "celebrate",
+            title: "Borrower Added!",
+            message: `${savedBorrower.name} is ready in your list.`,
+            buttonText: "Done",
+            savedBorrower,
+          });
+        } else {
+          resetForm();
+          onClose();
+          onSuccess?.(savedBorrower);
+          showFrogConfirmation({
+            type: "success",
+            mood: "celebrate",
+            title: "Borrower Added!",
+            message: `${savedBorrower.name} is ready in your list.`,
+            delayMs: Platform.OS === "ios" ? 320 : 180,
+          });
+        }
       }
     } catch (err) {
       console.error("Failed to save borrower:", err);
@@ -304,7 +367,13 @@ export function BorrowerFormModal({
       presentationStyle={Platform.OS === "ios" ? "pageSheet" : "fullScreen"}
       statusBarTranslucent
       onShow={enforceImmersiveSystemBars}
-      onRequestClose={handleClose}
+      onRequestClose={() => {
+        if (feedback?.visible) {
+          handleFeedbackClose();
+          return;
+        }
+        handleClose();
+      }}
     >
       <SafeAreaView className="flex-1 bg-paper" edges={["top", "bottom"]}>
         <KeyboardAvoidingView
@@ -314,10 +383,12 @@ export function BorrowerFormModal({
         >
           {/* Top Back Action Bar */}
           <View className="px-5 pt-5 pb-2 flex-row items-center">
-            <Pressable
+            <AnimatedPressable
+              variant="chip"
+              haptic="light"
               onPress={handleClose}
               hitSlop={12}
-              className="flex-row items-center gap-1.5 py-2 px-3 rounded-full bg-white/80 border border-border active:bg-white shadow-xs"
+              className="flex-row items-center gap-1.5 py-2 px-3 rounded-full bg-white/80 border border-border shadow-xs"
               accessibilityLabel="Back"
               accessibilityRole="button"
             >
@@ -325,10 +396,11 @@ export function BorrowerFormModal({
               <Text className="text-xs font-extrabold text-forest-900">
                 Back
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           </View>
 
           <ScrollView
+            ref={scrollRef}
             className="flex-1 px-5"
             contentContainerStyle={{ paddingTop: 8, paddingBottom: 40 }}
             keyboardShouldPersistTaps="handled"
@@ -349,44 +421,83 @@ export function BorrowerFormModal({
             </View>
 
             {/* Full Name */}
-            <View className="mb-4">
+            <View
+              className="mb-4"
+              onLayout={(e) => {
+                fieldYRef.current.name = e.nativeEvent.layout.y;
+              }}
+            >
               <Text className="text-xs font-bold text-ink uppercase tracking-wider mb-2">
                 Full Name <Text className="text-rose-600">*</Text>
               </Text>
-              <View
-                className={`flex-row items-center rounded-xl border bg-white px-3.5 shadow-xs mb-1 ${
-                  showValidation && !name.trim()
-                    ? "border-danger bg-red-50/20"
-                    : "border-border"
-                }`}
-              >
-                <Ionicons name="person-outline" size={18} color="#287A63" />
-                <TextInput
-                  placeholder="e.g. Maria Santos"
-                  placeholderTextColor="#9CA3AF"
-                  value={name}
-                  onChangeText={(text) => {
-                    setName(text);
-                    if (showValidation) setShowValidation(false);
-                  }}
-                  className="flex-1 px-2.5 py-3 text-base text-ink"
-                  autoFocus={!isEditing}
-                />
-                {name.length > 0 && (
-                  <Pressable onPress={() => setName("")} hitSlop={8}>
-                    <Ionicons name="close-circle" size={18} color="#9CA3AF" />
-                  </Pressable>
-                )}
-              </View>
-              {showValidation && !name.trim() && (
-                <Text className="text-xs font-semibold text-danger mt-1 ml-1">
-                  * Palihug ibutang ang kompletong ngalan
-                </Text>
+              <Animated.View style={nameShake.animatedStyle}>
+                <View
+                  className={`flex-row items-center rounded-xl border bg-white px-3.5 shadow-xs mb-1 ${
+                    fieldErrors.name
+                      ? "border-danger bg-red-50/20"
+                      : "border-border"
+                  }`}
+                >
+                  <Ionicons
+                    name="person-outline"
+                    size={18}
+                    color={fieldErrors.name ? "#B83D3D" : "#287A63"}
+                  />
+                  <TextInput
+                    ref={nameInputRef}
+                    placeholder="e.g. Maria Santos"
+                    placeholderTextColor="#9CA3AF"
+                    value={name}
+                    onChangeText={(text) => {
+                      setName(text);
+                      if (fieldErrors.name) {
+                        setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                      }
+                    }}
+                    className="flex-1 px-2.5 py-3 text-base text-ink"
+                    autoFocus={!isEditing}
+                  />
+                  {name.length > 0 && (
+                    <Pressable
+                      onPress={() => {
+                        setName("");
+                        if (fieldErrors.name) {
+                          setFieldErrors((prev) => ({
+                            ...prev,
+                            name: undefined,
+                          }));
+                        }
+                      }}
+                      hitSlop={12}
+                      accessibilityRole="button"
+                      accessibilityLabel="Clear full name"
+                    >
+                      <Ionicons name="close-circle" size={18} color="#9CA3AF" />
+                    </Pressable>
+                  )}
+                </View>
+              </Animated.View>
+              {fieldErrors.name && (
+                <View
+                  accessibilityRole="alert"
+                  accessibilityLiveRegion="polite"
+                  className="flex-row items-center gap-1 mt-1 ml-1"
+                >
+                  <Ionicons name="alert-circle" size={13} color="#B83D3D" />
+                  <Text className="text-xs font-semibold text-danger flex-1">
+                    {fieldErrors.name}
+                  </Text>
+                </View>
               )}
             </View>
 
             {/* Phone Number */}
-            <View className="mb-4">
+            <View
+              className="mb-4"
+              onLayout={(e) => {
+                fieldYRef.current.phone = e.nativeEvent.layout.y;
+              }}
+            >
               <View className="flex-row items-center justify-between mb-2">
                 <Text className="text-xs font-bold text-ink uppercase tracking-wider">
                   Phone Number
@@ -395,26 +506,70 @@ export function BorrowerFormModal({
                   Optional
                 </Text>
               </View>
-              <View className="flex-row items-center rounded-xl border border-border bg-white px-3.5 shadow-xs">
-                <Ionicons name="call-outline" size={18} color="#287A63" />
-                <TextInput
-                  placeholder="e.g. 09171234567 (optional)"
-                  placeholderTextColor="#9CA3AF"
-                  value={phone}
-                  onChangeText={(text) => {
-                    const cleaned = text.replace(/[^0-9+]/g, "").slice(0, 13);
-                    setPhone(cleaned);
-                  }}
-                  maxLength={13}
-                  keyboardType="phone-pad"
-                  className="flex-1 px-2.5 py-3 text-base text-ink"
-                />
-                {phone.length > 0 && (
-                  <Pressable onPress={() => setPhone("")} hitSlop={8}>
-                    <Ionicons name="close-circle" size={18} color="#9CA3AF" />
-                  </Pressable>
-                )}
-              </View>
+              <Animated.View style={phoneShake.animatedStyle}>
+                <View
+                  className={`flex-row items-center rounded-xl border bg-white px-3.5 shadow-xs ${
+                    fieldErrors.phone
+                      ? "border-danger bg-red-50/20"
+                      : "border-border"
+                  }`}
+                >
+                  <Ionicons
+                    name="call-outline"
+                    size={18}
+                    color={fieldErrors.phone ? "#B83D3D" : "#287A63"}
+                  />
+                  <TextInput
+                    ref={phoneInputRef}
+                    placeholder="e.g. 09171234567 (optional)"
+                    placeholderTextColor="#9CA3AF"
+                    value={phone}
+                    onChangeText={(text) => {
+                      const cleaned = text.replace(/[^0-9+]/g, "").slice(0, 13);
+                      setPhone(cleaned);
+                      if (fieldErrors.phone) {
+                        setFieldErrors((prev) => ({
+                          ...prev,
+                          phone: undefined,
+                        }));
+                      }
+                    }}
+                    maxLength={13}
+                    keyboardType="phone-pad"
+                    className="flex-1 px-2.5 py-3 text-base text-ink"
+                  />
+                  {phone.length > 0 && (
+                    <Pressable
+                      onPress={() => {
+                        setPhone("");
+                        if (fieldErrors.phone) {
+                          setFieldErrors((prev) => ({
+                            ...prev,
+                            phone: undefined,
+                          }));
+                        }
+                      }}
+                      hitSlop={12}
+                      accessibilityRole="button"
+                      accessibilityLabel="Clear phone number"
+                    >
+                      <Ionicons name="close-circle" size={18} color="#9CA3AF" />
+                    </Pressable>
+                  )}
+                </View>
+              </Animated.View>
+              {fieldErrors.phone && (
+                <View
+                  accessibilityRole="alert"
+                  accessibilityLiveRegion="polite"
+                  className="flex-row items-center gap-1 mt-1.5 ml-1"
+                >
+                  <Ionicons name="alert-circle" size={13} color="#B83D3D" />
+                  <Text className="text-xs font-semibold text-danger flex-1">
+                    {fieldErrors.phone}
+                  </Text>
+                </View>
+              )}
             </View>
 
             {/* Quick Category Chips (3x2 Equal Bento Grid) */}
@@ -431,9 +586,11 @@ export function BorrowerFormModal({
                 {QUICK_TAGS.map(({ label, icon }) => {
                   const isSelected = selectedTag === label;
                   return (
-                    <Pressable
+                    <AnimatedPressable
                       key={label}
+                      variant="chip"
                       onPress={() => toggleTag(label)}
+                      containerStyle={styles.tagSlot}
                       style={[
                         styles.tagButton,
                         isSelected
@@ -448,6 +605,8 @@ export function BorrowerFormModal({
                       />
                       <Text
                         numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.75}
                         style={[
                           styles.tagText,
                           isSelected
@@ -457,7 +616,7 @@ export function BorrowerFormModal({
                       >
                         {label}
                       </Text>
-                    </Pressable>
+                    </AnimatedPressable>
                   );
                 })}
               </View>
@@ -533,11 +692,14 @@ export function BorrowerFormModal({
             )}
 
             {/* Primary Save Button */}
-            <Pressable
+            <AnimatedPressable
+              variant="button"
+              haptic="none"
               disabled={isSubmitting}
               className="flex-row items-center justify-center gap-2 py-4 rounded-xl shadow-sm bg-forest"
               style={{ opacity: isSubmitting ? 0.6 : 1 }}
               onPress={handleSave}
+              accessibilityRole="button"
             >
               <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" />
               <Text className="text-white font-extrabold text-base">
@@ -547,13 +709,16 @@ export function BorrowerFormModal({
                     ? "Save Changes"
                     : "Save Borrower"}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
 
             {/* Delete Borrower Button (Edit Mode Only) */}
             {isEditing && (
-              <Pressable
+              <AnimatedPressable
+                variant="button"
+                haptic="none"
                 disabled={isSubmitting}
-                className="mt-3 flex-row items-center justify-center gap-2 py-3.5 rounded-xl bg-red-50 border border-red-200 active:bg-red-100"
+                containerClassName="mt-3"
+                className="flex-row items-center justify-center gap-2 py-3.5 rounded-xl bg-red-50 border border-red-200"
                 onPress={handleDeleteBorrower}
                 accessibilityRole="button"
                 accessibilityLabel="Delete Borrower"
@@ -562,7 +727,7 @@ export function BorrowerFormModal({
                 <Text className="text-danger font-extrabold text-sm">
                   Delete Borrower
                 </Text>
-              </Pressable>
+              </AnimatedPressable>
             )}
           </ScrollView>
 
@@ -585,6 +750,13 @@ export function BorrowerFormModal({
                 resetForm();
                 onClose();
                 onDelete?.(deleted);
+                showFrogConfirmation({
+                  type: "success",
+                  mood: "happy",
+                  title: "Borrower Removed",
+                  message: `${deleted.name} removed from your list.`,
+                  delayMs: Platform.OS === "ios" ? 320 : 180,
+                });
               } catch (err) {
                 console.error("Failed to delete borrower:", err);
                 setFeedback({
@@ -638,16 +810,19 @@ export function BorrowerFormModal({
 }
 
 const styles = StyleSheet.create({
-  tagButton: {
+  tagSlot: {
     width: "31.5%",
+  },
+  tagButton: {
+    width: "100%",
     paddingVertical: 10,
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
     borderRadius: 12,
     borderWidth: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
+    gap: 4,
   },
   tagButtonSelected: {
     backgroundColor: "#173D35",
@@ -660,6 +835,7 @@ const styles = StyleSheet.create({
   tagText: {
     fontSize: 12,
     fontWeight: "800",
+    flexShrink: 1,
   },
   tagTextSelected: {
     color: "#FFFFFF",

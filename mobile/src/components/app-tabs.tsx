@@ -1,19 +1,29 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 // layout-critical positioning uses style props: className is not applied to Svg and absolute/zIndex are unreliable via NativeWind here
 import {
   View,
   Text,
   Pressable,
-  Dimensions,
-  Animated,
-  Easing,
+  Keyboard,
+  useWindowDimensions,
 } from "react-native";
+import Animated, {
+  cancelAnimation,
+  Easing,
+  Extrapolation,
+  interpolate,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import { Tabs, useRouter } from "expo-router";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSQLiteContext } from "expo-sqlite";
 import Svg, { Path } from "react-native-svg";
 import { getLocalDateString } from "@/services/date/dateUtils";
 import { FeedbackModal } from "@/components/feedback-modal";
+import { AnimatedPressable } from "@/components/animated-pressable";
 
 type BottomTabBarProps = Parameters<
   NonNullable<React.ComponentProps<typeof Tabs>["tabBar"]>
@@ -63,33 +73,166 @@ function ImpeccableFloatingScoopedTabBar({
   const [borrowerCount, setBorrowerCount] = useState(0);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isMenuMounted, setIsMenuMounted] = useState(false);
-  const menuAnim = useRef(new Animated.Value(0)).current;
   const [isNoBorrowersModalOpen, setIsNoBorrowersModalOpen] = useState(false);
+  const reducedMotion = useReducedMotion();
+  const menuProgress = useSharedValue(0);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { width: screenWidth } = useWindowDimensions();
+
+  const clearCloseTimer = useCallback(() => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
+
+  const openMenu = useCallback(() => {
+    Keyboard.dismiss();
+    clearCloseTimer();
+    setIsMenuMounted(true);
+    setIsMenuOpen(true);
+  }, [clearCloseTimer]);
+
+  const closeMenu = useCallback(() => {
+    setIsMenuOpen(false);
+  }, []);
+
+  const closeMenuImmediate = useCallback(() => {
+    clearCloseTimer();
+    cancelAnimation(menuProgress);
+    menuProgress.set(0);
+    setIsMenuOpen(false);
+    setIsMenuMounted(false);
+  }, [clearCloseTimer, menuProgress]);
+
+  const toggleMenu = useCallback(() => {
+    if (isMenuOpen) {
+      closeMenu();
+    } else {
+      openMenu();
+    }
+  }, [closeMenu, isMenuOpen, openMenu]);
 
   useEffect(() => {
-    if (isMenuOpen) {
-      setIsMenuMounted(true);
-      Animated.spring(menuAnim, {
-        toValue: 1,
-        useNativeDriver: true,
-        damping: 20,
-        stiffness: 260,
-        mass: 0.8,
-      }).start();
-    } else if (isMenuMounted) {
-      Animated.timing(menuAnim, {
-        toValue: 0,
-        duration: 160,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }).start(({ finished }) => {
-        if (finished) setIsMenuMounted(false);
-      });
+    if (isMenuOpen && isMenuMounted) {
+      clearCloseTimer();
+      menuProgress.set(
+        reducedMotion
+          ? 1
+          : withTiming(1, {
+              duration: 190,
+              easing: Easing.out(Easing.cubic),
+            }),
+      );
+    } else if (!isMenuOpen && isMenuMounted) {
+      clearCloseTimer();
+      const closeDuration = reducedMotion ? 0 : 150;
+      menuProgress.set(
+        reducedMotion
+          ? 0
+          : withTiming(0, {
+              duration: closeDuration,
+              easing: Easing.in(Easing.quad),
+            }),
+      );
+      closeTimerRef.current = setTimeout(() => {
+        closeTimerRef.current = null;
+        setIsMenuMounted(false);
+      }, closeDuration + 16);
     }
-  }, [isMenuOpen, isMenuMounted, menuAnim]);
-  const [screenWidth, setScreenWidth] = useState(
-    Dimensions.get("window").width,
-  );
+  }, [clearCloseTimer, isMenuMounted, isMenuOpen, menuProgress, reducedMotion]);
+
+  useEffect(() => {
+    return () => {
+      clearCloseTimer();
+      cancelAnimation(menuProgress);
+    };
+  }, [clearCloseTimer, menuProgress]);
+
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: menuProgress.value,
+  }));
+
+  const topPillStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
+      menuProgress.value,
+      [0.25, 1],
+      [0, 1],
+      Extrapolation.CLAMP,
+    ),
+    transform: [
+      {
+        translateY: interpolate(
+          menuProgress.value,
+          [0.25, 1],
+          [14, 0],
+          Extrapolation.CLAMP,
+        ),
+      },
+      {
+        scale: interpolate(
+          menuProgress.value,
+          [0.25, 1],
+          [0.94, 1],
+          Extrapolation.CLAMP,
+        ),
+      },
+    ],
+  }));
+
+  const midPillStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
+      menuProgress.value,
+      [0.12, 0.88],
+      [0, 1],
+      Extrapolation.CLAMP,
+    ),
+    transform: [
+      {
+        translateY: interpolate(
+          menuProgress.value,
+          [0.12, 0.88],
+          [14, 0],
+          Extrapolation.CLAMP,
+        ),
+      },
+      {
+        scale: interpolate(
+          menuProgress.value,
+          [0.12, 0.88],
+          [0.94, 1],
+          Extrapolation.CLAMP,
+        ),
+      },
+    ],
+  }));
+
+  const bottomPillStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
+      menuProgress.value,
+      [0, 0.75],
+      [0, 1],
+      Extrapolation.CLAMP,
+    ),
+    transform: [
+      {
+        translateY: interpolate(
+          menuProgress.value,
+          [0, 0.75],
+          [14, 0],
+          Extrapolation.CLAMP,
+        ),
+      },
+      {
+        scale: interpolate(
+          menuProgress.value,
+          [0, 0.75],
+          [0.94, 1],
+          Extrapolation.CLAMP,
+        ),
+      },
+    ],
+  }));
 
   useEffect(() => {
     let isMounted = true;
@@ -155,7 +298,7 @@ function ImpeccableFloatingScoopedTabBar({
     Z`;
 
   const handleAction = (type: "new_loan" | "new_borrower") => {
-    setIsMenuOpen(false);
+    closeMenuImmediate();
     if (type === "new_loan") {
       if (borrowerCount === 0) {
         setIsNoBorrowersModalOpen(true);
@@ -181,7 +324,7 @@ function ImpeccableFloatingScoopedTabBar({
     const hasBadge = route.name === "activity" && overdueCount > 0;
 
     const onPress = () => {
-      if (isMenuOpen) setIsMenuOpen(false);
+      if (isMenuOpen) closeMenu();
       const event = emitter.emit({
         type: "tabPress",
         target: route.key,
@@ -201,14 +344,17 @@ function ImpeccableFloatingScoopedTabBar({
     };
 
     return (
-      <Pressable
+      <AnimatedPressable
         key={route.key}
+        variant="icon"
+        haptic="selection"
+        containerClassName="w-full"
         accessibilityRole="tab"
         accessibilityState={{ selected: isFocused }}
         accessibilityLabel={config.label}
         onPress={onPress}
         onLongPress={onLongPress}
-        className="w-full items-center justify-center py-1 active:opacity-75"
+        className="w-full items-center justify-center py-1"
       >
         <View className="w-7 h-6 items-center justify-center self-center relative mb-0.5">
           <Ionicons
@@ -218,7 +364,10 @@ function ImpeccableFloatingScoopedTabBar({
           />
           {hasBadge && (
             <View className="absolute -top-1 -right-2 bg-amber border-[1.5px] border-white min-w-[16px] h-4 rounded-full items-center justify-center px-1">
-              <Text className="text-[9px] font-extrabold text-forest text-center">
+              <Text
+                maxFontSizeMultiplier={1}
+                className="text-[9px] font-extrabold text-forest text-center"
+              >
                 {overdueCount > 9 ? "9+" : overdueCount}
               </Text>
             </View>
@@ -229,10 +378,13 @@ function ImpeccableFloatingScoopedTabBar({
             isFocused ? "text-forest font-bold" : "text-[#6E7E78] font-medium"
           }`}
           numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+          maxFontSizeMultiplier={1.15}
         >
           {config.label}
         </Text>
-      </Pressable>
+      </AnimatedPressable>
     );
   };
 
@@ -247,19 +399,21 @@ function ImpeccableFloatingScoopedTabBar({
       {isMenuMounted && (
         <Animated.View
           pointerEvents={isMenuOpen ? "auto" : "none"}
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            zIndex: 998,
-            opacity: menuAnim,
-          }}
+          style={[
+            {
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              zIndex: 998,
+            },
+            backdropStyle,
+          ]}
         >
           <Pressable
             className="flex-1 bg-black/15"
-            onPress={() => setIsMenuOpen(false)}
+            onPress={closeMenu}
           />
         </Animated.View>
       )}
@@ -277,34 +431,11 @@ function ImpeccableFloatingScoopedTabBar({
           }}
           pointerEvents={isMenuOpen ? "box-none" : "none"}
         >
-          <Animated.View
-            style={{
-              opacity: menuAnim.interpolate({
-                inputRange: [0.3, 1],
-                outputRange: [0, 1],
-                extrapolate: "clamp",
-              }),
-              transform: [
-                {
-                  translateY: menuAnim.interpolate({
-                    inputRange: [0.3, 1],
-                    outputRange: [16, 0],
-                    extrapolate: "clamp",
-                  }),
-                },
-                {
-                  scale: menuAnim.interpolate({
-                    inputRange: [0.3, 1],
-                    outputRange: [0.92, 1],
-                    extrapolate: "clamp",
-                  }),
-                },
-              ],
-            }}
-          >
-            <Pressable
+          <Animated.View style={topPillStyle}>
+            <AnimatedPressable
+              variant="button"
               onPress={() => handleAction("new_borrower")}
-              className="flex-row items-center gap-3 bg-white px-6 py-3 rounded-full border border-border/80 shadow-lg active:scale-95 active:opacity-90"
+              className="flex-row items-center gap-3 bg-white px-6 py-3 rounded-full border border-border/80 shadow-lg"
               style={{
                 elevation: 8,
                 shadowColor: "#173D35",
@@ -319,38 +450,15 @@ function ImpeccableFloatingScoopedTabBar({
               <Text className="text-[15px] font-semibold text-forest text-center">
                 Add Borrower
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           </Animated.View>
 
           {borrowerCount > 0 && (
-            <Animated.View
-              style={{
-                opacity: menuAnim.interpolate({
-                  inputRange: [0.15, 0.85],
-                  outputRange: [0, 1],
-                  extrapolate: "clamp",
-                }),
-                transform: [
-                  {
-                    translateY: menuAnim.interpolate({
-                      inputRange: [0.15, 0.85],
-                      outputRange: [16, 0],
-                      extrapolate: "clamp",
-                    }),
-                  },
-                  {
-                    scale: menuAnim.interpolate({
-                      inputRange: [0.15, 0.85],
-                      outputRange: [0.92, 1],
-                      extrapolate: "clamp",
-                    }),
-                  },
-                ],
-              }}
-            >
-              <Pressable
+            <Animated.View style={midPillStyle}>
+              <AnimatedPressable
+                variant="button"
                 onPress={() => handleAction("new_loan")}
-                className="flex-row items-center gap-3 bg-white px-6 py-3 rounded-full border border-border/80 shadow-lg active:scale-95 active:opacity-90"
+                className="flex-row items-center gap-3 bg-white px-6 py-3 rounded-full border border-border/80 shadow-lg"
                 style={{
                   elevation: 8,
                   shadowColor: "#173D35",
@@ -369,38 +477,15 @@ function ImpeccableFloatingScoopedTabBar({
                 <Text className="text-[15px] font-semibold text-forest text-center">
                   Add Utang Record
                 </Text>
-              </Pressable>
+              </AnimatedPressable>
             </Animated.View>
           )}
 
-          <Animated.View
-            style={{
-              opacity: menuAnim.interpolate({
-                inputRange: [0, 0.7],
-                outputRange: [0, 1],
-                extrapolate: "clamp",
-              }),
-              transform: [
-                {
-                  translateY: menuAnim.interpolate({
-                    inputRange: [0, 0.7],
-                    outputRange: [16, 0],
-                    extrapolate: "clamp",
-                  }),
-                },
-                {
-                  scale: menuAnim.interpolate({
-                    inputRange: [0, 0.7],
-                    outputRange: [0.92, 1],
-                    extrapolate: "clamp",
-                  }),
-                },
-              ],
-            }}
-          >
-            <Pressable
+          <Animated.View style={bottomPillStyle}>
+            <AnimatedPressable
+              variant="button"
               onPress={() => {
-                setIsMenuOpen(false);
+                closeMenuImmediate();
                 const settingsRoute = state.routes.find(
                   (r) => r.name === "settings",
                 );
@@ -410,7 +495,7 @@ function ImpeccableFloatingScoopedTabBar({
                   router.navigate("/settings");
                 }
               }}
-              className="flex-row items-center gap-3 bg-white px-6 py-3 rounded-full border border-border/80 shadow-lg active:scale-95 active:opacity-90"
+              className="flex-row items-center gap-3 bg-white px-6 py-3 rounded-full border border-border/80 shadow-lg"
               style={{
                 elevation: 8,
                 shadowColor: "#173D35",
@@ -425,7 +510,7 @@ function ImpeccableFloatingScoopedTabBar({
               <Text className="text-[15px] font-semibold text-forest text-center">
                 Settings
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           </Animated.View>
         </View>
       )}
@@ -445,7 +530,6 @@ function ImpeccableFloatingScoopedTabBar({
           shadowRadius: 16,
           elevation: 8,
         }}
-        onLayout={(e) => setScreenWidth(Dimensions.get("window").width)}
         pointerEvents="box-none"
       >
         {/* SVG Floating Scooped Island Path */}
@@ -453,6 +537,7 @@ function ImpeccableFloatingScoopedTabBar({
           width={W}
           height={totalHeight}
           style={{ position: "absolute", top: 0, left: 0 }}
+          pointerEvents="none"
         >
           <Path
             d={islandPath}
@@ -464,7 +549,7 @@ function ImpeccableFloatingScoopedTabBar({
 
         {/* 5 Equal Columns for Tab Buttons */}
         <View
-          className="flex-row items-center justify-between w-full px-1"
+          className="flex-row items-center justify-between w-full px-0.5"
           style={{
             position: "absolute",
             left: 0,
@@ -472,6 +557,7 @@ function ImpeccableFloatingScoopedTabBar({
             top: headroom,
             height: H,
           }}
+          pointerEvents="box-none"
         >
           {/* Column 1: Home */}
           <View className="flex-1 h-full items-center justify-center">
@@ -492,7 +578,10 @@ function ImpeccableFloatingScoopedTabBar({
           </View>
 
           {/* Column 3: Center Column Spacer */}
-          <View style={{ width: 64, height: "100%" }} />
+          <View
+            style={{ width: 72, height: "100%" }}
+            pointerEvents="none"
+          />
 
           {/* Column 4: Activity */}
           <View className="flex-1 h-full items-center justify-center">
@@ -517,19 +606,26 @@ function ImpeccableFloatingScoopedTabBar({
         <View
           style={{
             position: "absolute",
-            left: cx - 32,
-            top: 3,
-            width: 64,
-            height: 64,
+            left: cx - 40,
+            top: 0,
+            width: 80,
+            height: totalHeight,
+            alignItems: "center",
+            paddingTop: 3,
             zIndex: 60,
           }}
           pointerEvents="box-none"
         >
-          <Pressable
-            onPress={() => setIsMenuOpen((prev) => !prev)}
+          <AnimatedPressable
+            variant="icon"
+            haptic="medium"
+            onPress={toggleMenu}
+            hitSlop={{ top: 10, bottom: 20, left: 10, right: 10 }}
+            pressRetentionOffset={{ top: 24, bottom: 24, left: 24, right: 24 }}
             accessibilityRole="button"
             accessibilityLabel="Pautang actions"
-            className="w-[64px] h-[64px] rounded-full bg-forest border-[3.5px] border-white items-center justify-center shadow-xl active:scale-95 active:opacity-90"
+            accessibilityState={{ expanded: isMenuOpen }}
+            className="w-[64px] h-[64px] rounded-full bg-forest border-[3.5px] border-white items-center justify-center shadow-xl"
             style={{
               elevation: 10,
               shadowColor: "#173D35",
@@ -547,7 +643,7 @@ function ImpeccableFloatingScoopedTabBar({
                 color="#FFFFFF"
               />
             )}
-          </Pressable>
+          </AnimatedPressable>
         </View>
       </View>
 

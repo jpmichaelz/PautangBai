@@ -1,5 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, type ComponentRef } from "react";
 import {
+  AccessibilityInfo,
   View,
   Text,
   ScrollView,
@@ -10,6 +11,7 @@ import {
   Platform,
   Keyboard,
 } from "react-native";
+import Animated from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useSQLiteContext } from "expo-sqlite";
 import { Ionicons } from "@expo/vector-icons";
@@ -18,17 +20,26 @@ import {
   formatPHP,
   calculateTotalChargeMinor,
 } from "@/services/interest/calculateInterest";
-import { getLocalDateString, addDays } from "@/services/date/dateUtils";
+import {
+  getLocalDateString,
+  addDays,
+  isValidDateString,
+} from "@/services/date/dateUtils";
 import {
   resolveUtangDueDate,
   saveUtang,
+  validateUtangInput,
   type LoanDateMode,
   type DueDateDaysOption,
+  type UtangValidationField,
 } from "@/handlers/UtangHandler";
 import { Frog, FrogMood } from "@/components/frog";
 import { FeedbackModal } from "@/components/feedback-modal";
+import { showFrogConfirmation } from "@/components/frog-confirmation";
 import { enforceImmersiveSystemBars } from "@/utils/system-bars";
 import { syncStateHelper } from "@/services/sync/syncService";
+import { useShake } from "@/hooks/use-shake";
+import { AnimatedPressable } from "@/components/animated-pressable";
 
 interface LoanFormModalProps {
   visible: boolean;
@@ -48,6 +59,21 @@ export function LoanFormModal({
   onAddBorrowerPress,
 }: LoanFormModalProps) {
   const db = useSQLiteContext();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const principalInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const customLoanDateRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const customDueDateRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const fieldYRef = useRef<Record<UtangValidationField, number>>({
+    borrower: 0,
+    principal: 0,
+    loanDate: 0,
+    dueDate: 0,
+  });
+  const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const borrowerShake = useShake();
+  const principalShake = useShake();
+  const loanDateShake = useShake();
+  const dueDateShake = useShake();
 
   const [selectedBorrowerId, setSelectedBorrowerId] = useState(
     initialBorrowerId || "",
@@ -66,7 +92,9 @@ export function LoanFormModal({
   const [customDueDate, setCustomDueDate] = useState("");
   const [loanNotes, setLoanNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showValidation, setShowValidation] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<UtangValidationField, string>>
+  >({});
   const [feedback, setFeedback] = useState<{
     visible: boolean;
     type: "success" | "error";
@@ -74,15 +102,28 @@ export function LoanFormModal({
     title: string;
     message: string;
     buttonText?: string;
-    action?: () => void;
-    savedLoan?: Loan;
   } | null>(null);
+
+  const clearFocusTimer = () => {
+    if (focusTimerRef.current) {
+      clearTimeout(focusTimerRef.current);
+      focusTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => clearFocusTimer, []);
 
   useEffect(() => {
     if (initialBorrowerId) {
       setSelectedBorrowerId(initialBorrowerId);
+      setFieldErrors((prev) =>
+        prev.borrower ? { ...prev, borrower: undefined } : prev,
+      );
     } else if (borrowers.length === 1 && !selectedBorrowerId) {
       setSelectedBorrowerId(borrowers[0].id);
+      setFieldErrors((prev) =>
+        prev.borrower ? { ...prev, borrower: undefined } : prev,
+      );
     }
   }, [initialBorrowerId, borrowers, selectedBorrowerId]);
 
@@ -95,6 +136,7 @@ export function LoanFormModal({
             syncStateHelper.get(db, "pref_default_interest_rate"),
             syncStateHelper.get(db, "pref_default_due_days"),
           ]);
+          setFieldErrors({});
           if (savedType) setInterestType(savedType as LoanInterestType);
           if (savedRate) setPercentageRateInput(savedRate);
           if (savedDueDays) setDueDateDays(savedDueDays as any);
@@ -106,8 +148,9 @@ export function LoanFormModal({
   }, [visible, db]);
 
   const resetForm = () => {
+    clearFocusTimer();
     setSelectedBorrowerId(initialBorrowerId || "");
-    setShowValidation(false);
+    setFieldErrors({});
     setIsBorrowerPickerOpen(false);
     setBorrowerSearch("");
     setPrincipalInput("");
@@ -130,18 +173,7 @@ export function LoanFormModal({
   };
 
   const handleFeedbackClose = () => {
-    const action = feedback?.action;
-    const saved = feedback?.savedLoan;
     setFeedback(null);
-    if (action) {
-      action();
-      return;
-    }
-    if (saved) {
-      resetForm();
-      onClose();
-      onSuccess?.(saved);
-    }
   };
 
   // Calculations
@@ -207,12 +239,15 @@ export function LoanFormModal({
   }
   const totalLoanDueMinor = principalMinor + calculatedFeeMinor;
 
+  const trimmedCustomLoanDate = customLoanDate.trim();
   const effectiveLoanDate =
     loanDateMode === "today"
       ? getLocalDateString()
       : loanDateMode === "yesterday"
         ? addDays(getLocalDateString(), -1)
-        : customLoanDate.trim() || getLocalDateString();
+        : isValidDateString(trimmedCustomLoanDate)
+          ? trimmedCustomLoanDate
+          : getLocalDateString();
 
   const previewDueDate = resolveUtangDueDate({
     loanDateStr: effectiveLoanDate,
@@ -239,49 +274,75 @@ export function LoanFormModal({
   const handleSave = async () => {
     if (isSubmitting) return;
 
+    const formInput = {
+      selectedBorrowerId,
+      principalMinor,
+      interestType,
+      calculatedFeeMinor,
+      percentageRateInput,
+      termUnits,
+      loanDateMode,
+      customLoanDate,
+      dueDateDays,
+      customDueDate,
+      loanNotes,
+    };
+
+    const validation = validateUtangInput(formInput);
+    if (!validation.ok) {
+      const { field, message } = validation.feedback;
+      if (field) {
+        setFieldErrors({ [field]: message });
+        clearFocusTimer();
+        if (field === "borrower") {
+          Keyboard.dismiss();
+        }
+        scrollRef.current?.scrollTo({
+          y: Math.max(0, fieldYRef.current[field] - 24),
+          animated: true,
+        });
+        AccessibilityInfo.announceForAccessibility(message);
+        focusTimerRef.current = setTimeout(() => {
+          focusTimerRef.current = null;
+          if (field === "borrower") {
+            borrowerShake.triggerShake();
+          } else if (field === "principal") {
+            principalShake.triggerShake();
+            principalInputRef.current?.focus();
+          } else if (field === "loanDate") {
+            loanDateShake.triggerShake();
+            customLoanDateRef.current?.focus();
+          } else if (field === "dueDate") {
+            dueDateShake.triggerShake();
+            customDueDateRef.current?.focus();
+          }
+        }, 180);
+        return;
+      }
+      return;
+    }
+
+    setFieldErrors({});
     Keyboard.dismiss();
     setIsSubmitting(true);
     try {
-      const result = await saveUtang(db, {
-        selectedBorrowerId,
-        principalMinor,
-        interestType,
-        calculatedFeeMinor,
-        percentageRateInput,
-        termUnits,
-        loanDateMode,
-        customLoanDate,
-        dueDateDays,
-        customDueDate,
-        loanNotes,
-      });
+      const result = await saveUtang(db, formInput);
 
       if (!result.ok) {
-        if (result.feedback.showValidation) {
-          setShowValidation(true);
-        }
-        setFeedback({
-          visible: true,
-          type: result.feedback.type,
-          mood: result.feedback.mood,
-          title: result.feedback.title,
-          message: result.feedback.message,
-          buttonText: result.feedback.buttonText,
-          action: result.feedback.openBorrowerPicker
-            ? () => setIsBorrowerPickerOpen(true)
-            : undefined,
-        });
         return;
       }
 
       const savedLoan = result.loan;
       const borrowerObj = borrowers.find((b) => b.id === selectedBorrowerId);
-      setFeedback({
-        visible: true,
+      resetForm();
+      onClose();
+      onSuccess?.(savedLoan);
+      showFrogConfirmation({
         type: "success",
+        mood: "celebrate",
         title: "Loan Recorded!",
-        message: `${formatPHP(savedLoan.principal_minor)} loan recorded for ${borrowerObj?.name || "borrower"}.`,
-        savedLoan,
+        message: `${formatPHP(savedLoan.principal_minor)} for ${borrowerObj?.name || "borrower"}`,
+        delayMs: Platform.OS === "ios" ? 320 : 180,
       });
     } catch (err) {
       console.error("Failed to create loan:", err);
@@ -303,7 +364,13 @@ export function LoanFormModal({
       presentationStyle={Platform.OS === "ios" ? "pageSheet" : "fullScreen"}
       statusBarTranslucent
       onShow={enforceImmersiveSystemBars}
-      onRequestClose={handleClose}
+      onRequestClose={() => {
+        if (feedback?.visible) {
+          handleFeedbackClose();
+          return;
+        }
+        handleClose();
+      }}
     >
       <SafeAreaView className="flex-1 bg-paper" edges={["top", "bottom"]}>
         <KeyboardAvoidingView
@@ -312,19 +379,24 @@ export function LoanFormModal({
           className="flex-1 relative"
         >
           {/* Top Header Bar */}
-          <View className="px-5 pt-4 pb-2 flex-row items-center justify-between">
-            <Pressable
+          <View className="px-5 pt-4 pb-2 flex-row items-center justify-between gap-2">
+            <AnimatedPressable
+              variant="chip"
+              haptic="light"
               onPress={handleClose}
               hitSlop={12}
-              className="flex-row items-center gap-1.5 py-2 px-3 rounded-full bg-white/80 border border-border active:bg-white shadow-xs"
+              className="flex-row items-center gap-1.5 py-2 px-3 rounded-full bg-white/80 border border-border shadow-xs"
               accessibilityLabel="Back"
               accessibilityRole="button"
             >
               <Ionicons name="arrow-back" size={18} color="#173D35" />
               <Text className="text-xs font-extrabold text-forest-900">Back</Text>
-            </Pressable>
+            </AnimatedPressable>
 
-            <Text className="text-base font-black text-forest-900 tracking-tight">
+            <Text
+              numberOfLines={1}
+              className="flex-1 text-center text-base font-black text-forest-900 tracking-tight"
+            >
               Bag-ong Pautang
             </Text>
 
@@ -332,6 +404,7 @@ export function LoanFormModal({
           </View>
 
           <ScrollView
+            ref={scrollRef}
             className="flex-1 px-5"
             contentContainerStyle={{ paddingTop: 8, paddingBottom: 40 }}
             keyboardShouldPersistTaps="handled"
@@ -347,19 +420,27 @@ export function LoanFormModal({
             </View>
 
             {/* 1. Borrower Selector Card */}
-            <Text className="text-xs font-bold text-ink uppercase tracking-wider mb-2">
-              Mangungutang / Borrower *
-            </Text>
+            <View
+              onLayout={(e) => {
+                fieldYRef.current.borrower = e.nativeEvent.layout.y;
+              }}
+            >
+              <Text className="text-xs font-bold text-ink uppercase tracking-wider mb-2">
+                Mangungutang / Borrower *
+              </Text>
             {selectedBorrower ? (
-              <Pressable
+              <AnimatedPressable
+                variant="card"
+                haptic="light"
+                containerClassName="mb-4"
                 onPress={() => setIsBorrowerPickerOpen(true)}
-                className="flex-row items-center justify-between p-3.5 rounded-2xl bg-white border border-forest/30 shadow-xs mb-4 active:bg-forest/5"
+                className="flex-row items-center justify-between p-3.5 rounded-2xl bg-white border border-forest/30 shadow-xs"
               >
-                <View className="flex-row items-center gap-3 flex-1 mr-2">
-                  <View className="w-10 h-10 rounded-full bg-emerald-100 items-center justify-center">
+                <View className="flex-row items-center gap-3 flex-1 min-w-0 mr-2">
+                  <View className="w-10 h-10 rounded-full bg-emerald-100 items-center justify-center shrink-0">
                     <Ionicons name="person" size={18} color="#15803D" />
                   </View>
-                  <View className="flex-1">
+                  <View className="flex-1 min-w-0">
                     <Text
                       numberOfLines={1}
                       className="text-base font-black text-forest-900"
@@ -373,146 +454,246 @@ export function LoanFormModal({
                     </Text>
                   </View>
                 </View>
-                <View className="flex-row items-center gap-1 py-1.5 px-3 rounded-full bg-forest-900/10">
+                <View className="flex-row items-center gap-1 py-1.5 px-3 rounded-full bg-forest-900/10 shrink-0">
                   <Text className="text-xs font-bold text-forest-900">Change</Text>
                   <Ionicons name="chevron-down" size={13} color="#173D35" />
                 </View>
-              </Pressable>
+              </AnimatedPressable>
             ) : (
               <View className="mb-4">
-                <Pressable
-                  onPress={() => {
-                    setShowValidation(false);
-                    setIsBorrowerPickerOpen(true);
-                  }}
-                  className={`flex-row items-center justify-between p-3.5 rounded-2xl bg-white border shadow-xs active:bg-forest/5 ${
-                    showValidation
-                      ? "border-danger bg-red-50/30"
-                      : "border-dashed border-forest/50"
-                  }`}
-                >
-                  <View className="flex-row items-center gap-3">
-                    <View
-                      className={`w-10 h-10 rounded-full items-center justify-center ${
-                        showValidation ? "bg-red-100" : "bg-forest-900/10"
-                      }`}
-                    >
-                      <Ionicons
-                        name="person-add"
-                        size={18}
-                        color={showValidation ? "#DC2626" : "#173D35"}
-                      />
+                <Animated.View style={borrowerShake.animatedStyle}>
+                  <AnimatedPressable
+                    variant="card"
+                    haptic="light"
+                    onPress={() => {
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        borrower: undefined,
+                      }));
+                      setIsBorrowerPickerOpen(true);
+                    }}
+                    className={`flex-row items-center justify-between p-3.5 rounded-2xl bg-white border shadow-xs ${
+                      fieldErrors.borrower
+                        ? "border-danger bg-red-50/30"
+                        : "border-dashed border-forest/50"
+                    }`}
+                  >
+                    <View className="flex-row items-center gap-3 flex-1 min-w-0 mr-2">
+                      <View
+                        className={`w-10 h-10 rounded-full items-center justify-center shrink-0 ${
+                          fieldErrors.borrower
+                            ? "bg-red-100"
+                            : "bg-forest-900/10"
+                        }`}
+                      >
+                        <Ionicons
+                          name="person-add"
+                          size={18}
+                          color={fieldErrors.borrower ? "#B83D3D" : "#173D35"}
+                        />
+                      </View>
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.72}
+                        className={`flex-1 text-sm font-bold ${
+                          fieldErrors.borrower
+                            ? "text-danger"
+                            : "text-forest-900"
+                        }`}
+                      >
+                        Pilia ang Mangungutang / Select Borrower
+                      </Text>
                     </View>
-                    <Text
-                      className={`text-sm font-bold ${
-                        showValidation ? "text-danger" : "text-forest-900"
-                      }`}
-                    >
-                      Pilia ang Mangungutang / Select Borrower
+                    <Ionicons
+                      name="chevron-down"
+                      size={18}
+                      color={fieldErrors.borrower ? "#B83D3D" : "#173D35"}
+                    />
+                  </AnimatedPressable>
+                </Animated.View>
+                {fieldErrors.borrower && (
+                  <View
+                    accessibilityRole="alert"
+                    accessibilityLiveRegion="polite"
+                    className="flex-row items-center gap-1 mt-1.5 ml-1"
+                  >
+                    <Ionicons name="alert-circle" size={13} color="#B83D3D" />
+                    <Text className="text-xs font-semibold text-danger flex-1">
+                      {fieldErrors.borrower}
                     </Text>
                   </View>
-                  <Ionicons
-                    name="chevron-down"
-                    size={18}
-                    color={showValidation ? "#DC2626" : "#173D35"}
-                  />
-                </Pressable>
-                {showValidation && (
-                  <Text className="text-xs font-semibold text-danger mt-1.5 ml-1">
-                    * Palihug pagpili og mangungutang
-                  </Text>
                 )}
               </View>
             )}
+            </View>
 
             {/* 2. Principal Loan Amount */}
-            <Text className="text-xs font-bold text-ink uppercase tracking-wider mb-2">
-              Loan Amount (PHP ₱) *
-            </Text>
             <View
-              className={`flex-row items-center rounded-2xl border bg-white px-4 py-3 shadow-xs mb-1 ${
-                showValidation && principalMinor <= 0
-                  ? "border-danger bg-red-50/20"
-                  : "border-border"
-              }`}
+              onLayout={(e) => {
+                fieldYRef.current.principal = e.nativeEvent.layout.y;
+              }}
             >
-              <Text className="text-2xl font-black text-forest-900 mr-2">₱</Text>
-              <TextInput
-                placeholder="0.00"
-                placeholderTextColor="#9CA3AF"
-                value={principalInput}
-                onChangeText={(text) => {
-                  setPrincipalInput(text);
-                  if (showValidation) setShowValidation(false);
-                }}
-                maxLength={11}
-                keyboardType="numeric"
-                className="flex-1 text-2xl font-black text-ink p-0"
-              />
-              {principalInput.length > 0 && (
-                <Pressable onPress={() => setPrincipalInput("")} hitSlop={8}>
-                  <Ionicons name="close-circle" size={20} color="#9CA3AF" />
-                </Pressable>
+              <Text className="text-xs font-bold text-ink uppercase tracking-wider mb-2">
+                Loan Amount (PHP ₱) *
+              </Text>
+              <Animated.View style={principalShake.animatedStyle}>
+                <View
+                  className={`flex-row items-center rounded-2xl border bg-white px-4 py-3 shadow-xs mb-1 ${
+                    fieldErrors.principal
+                      ? "border-danger bg-red-50/20"
+                      : "border-border"
+                  }`}
+                >
+                  <Text className="text-2xl font-black text-forest-900 mr-2">₱</Text>
+                  <TextInput
+                    ref={principalInputRef}
+                    placeholder="0.00"
+                    placeholderTextColor="#9CA3AF"
+                    value={principalInput}
+                    onChangeText={(text) => {
+                      setPrincipalInput(text);
+                      if (fieldErrors.principal) {
+                        setFieldErrors((prev) => ({
+                          ...prev,
+                          principal: undefined,
+                        }));
+                      }
+                    }}
+                    maxLength={11}
+                    keyboardType="numeric"
+                    className="flex-1 text-2xl font-black text-ink p-0"
+                  />
+                  {principalInput.length > 0 && (
+                    <Pressable
+                      onPress={() => {
+                        setPrincipalInput("");
+                        if (fieldErrors.principal) {
+                          setFieldErrors((prev) => ({
+                            ...prev,
+                            principal: undefined,
+                          }));
+                        }
+                      }}
+                      hitSlop={12}
+                      accessibilityRole="button"
+                      accessibilityLabel="Clear loan amount"
+                    >
+                      <Ionicons name="close-circle" size={20} color="#9CA3AF" />
+                    </Pressable>
+                  )}
+                </View>
+              </Animated.View>
+              {fieldErrors.principal ? (
+                <View
+                  accessibilityRole="alert"
+                  accessibilityLiveRegion="polite"
+                  className="flex-row items-center gap-1 mb-3 ml-1"
+                >
+                  <Ionicons name="alert-circle" size={13} color="#B83D3D" />
+                  <Text className="text-xs font-semibold text-danger flex-1">
+                    {fieldErrors.principal}
+                  </Text>
+                </View>
+              ) : (
+                <View className="mb-3" />
               )}
             </View>
-            {showValidation && principalMinor <= 0 && (
-              <Text className="text-xs font-semibold text-danger mb-3 ml-1">
-                * Palihug ibutang ang kantidad sa pautang
-              </Text>
-            )}
-            {!(showValidation && principalMinor <= 0) && (
-              <View className="mb-3" />
-            )}
 
             {/* 3. Date Borrowed / Petsa sa Utang */}
-            <Text className="text-xs font-bold text-ink uppercase tracking-wider mb-2">
-              Date Borrowed / Petsa sa Utang
-            </Text>
+            <View
+              onLayout={(e) => {
+                fieldYRef.current.loanDate = e.nativeEvent.layout.y;
+              }}
+            >
+              <Text className="text-xs font-bold text-ink uppercase tracking-wider mb-2">
+                Date Borrowed / Petsa sa Utang
+              </Text>
             <View className="flex-row gap-2 mb-2">
               {[
                 { key: "today", label: "Today" },
                 { key: "yesterday", label: "Yesterday" },
                 { key: "custom", label: "Custom Date" },
               ].map((opt) => (
-                <Pressable
+                <AnimatedPressable
                   key={opt.key}
-                  className={`flex-1 py-2.5 px-3 rounded-xl border items-center justify-center ${
+                  variant="chip"
+                  containerClassName="flex-1"
+                  className={`min-h-[40px] py-2.5 px-1.5 rounded-xl border items-center justify-center ${
                     loanDateMode === opt.key
                       ? "bg-forest-900 border-forest-900"
                       : "bg-white border-border"
                   }`}
                   onPress={() => {
                     setLoanDateMode(opt.key as any);
+                    setFieldErrors((prev) => ({
+                      ...prev,
+                      loanDate: undefined,
+                      dueDate: undefined,
+                    }));
                     if (opt.key === "custom" && !customLoanDate) {
                       setCustomLoanDate(getLocalDateString());
                     }
                   }}
                 >
                   <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.78}
                     className={`text-xs font-bold ${
                       loanDateMode === opt.key ? "text-white" : "text-ink"
                     }`}
                   >
                     {opt.label}
                   </Text>
-                </Pressable>
+                </AnimatedPressable>
               ))}
             </View>
             {loanDateMode === "custom" && (
               <View className="mb-4">
-                <TextInput
-                  placeholder="YYYY-MM-DD (e.g. 2026-10-15)"
-                  placeholderTextColor="#9CA3AF"
-                  value={customLoanDate}
-                  onChangeText={setCustomLoanDate}
-                  maxLength={10}
-                  className="rounded-xl border border-border bg-white px-3.5 py-2.5 text-sm text-ink"
-                />
-                <Text className="text-[11px] text-slate-500 mt-1">
-                  Format: YYYY-MM-DD (Year-Month-Day)
-                </Text>
+                <Animated.View style={loanDateShake.animatedStyle}>
+                  <TextInput
+                    ref={customLoanDateRef}
+                    placeholder="YYYY-MM-DD (e.g. 2026-10-15)"
+                    placeholderTextColor="#9CA3AF"
+                    value={customLoanDate}
+                    onChangeText={(text) => {
+                      setCustomLoanDate(text);
+                      if (fieldErrors.loanDate || fieldErrors.dueDate) {
+                        setFieldErrors((prev) => ({
+                          ...prev,
+                          loanDate: undefined,
+                          dueDate: undefined,
+                        }));
+                      }
+                    }}
+                    maxLength={10}
+                    className={`rounded-xl border bg-white px-3.5 py-2.5 text-sm text-ink ${
+                      fieldErrors.loanDate
+                        ? "border-danger bg-red-50/20"
+                        : "border-border"
+                    }`}
+                  />
+                </Animated.View>
+                {fieldErrors.loanDate ? (
+                  <View
+                    accessibilityRole="alert"
+                    accessibilityLiveRegion="polite"
+                    className="flex-row items-center gap-1 mt-1.5 ml-1"
+                  >
+                    <Ionicons name="alert-circle" size={13} color="#B83D3D" />
+                    <Text className="text-xs font-semibold text-danger flex-1">
+                      {fieldErrors.loanDate}
+                    </Text>
+                  </View>
+                ) : (
+                  <Text className="text-[11px] text-slate-500 mt-1">
+                    Format: YYYY-MM-DD (Year-Month-Day)
+                  </Text>
+                )}
               </View>
             )}
+            </View>
 
             {/* 4. Tubo / Interest Fee */}
             <Text className="text-xs font-bold text-ink uppercase tracking-wider mb-2 mt-2">
@@ -530,14 +711,22 @@ export function LoanFormModal({
                     ? isPercentageMode
                     : interestType === tab.key;
                 return (
-                  <Pressable
+                  <AnimatedPressable
                     key={tab.key}
-                    className={`flex-1 py-2.5 px-2 rounded-xl border items-center justify-center ${
+                    variant="chip"
+                    containerClassName="flex-1"
+                    className={`min-h-[40px] py-2.5 px-1.5 rounded-xl border items-center justify-center ${
                       isSelected
                         ? "bg-bai border-bai"
                         : "bg-white border-border"
                     }`}
                     onPress={() => {
+                      if (fieldErrors.dueDate) {
+                        setFieldErrors((prev) => ({
+                          ...prev,
+                          dueDate: undefined,
+                        }));
+                      }
                       if (tab.key === "percentage") {
                         if (!isPercentageMode) {
                           setInterestType("percentage_monthly");
@@ -549,13 +738,16 @@ export function LoanFormModal({
                     }}
                   >
                     <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.78}
                       className={`text-xs font-bold text-center ${
                         isSelected ? "text-white" : "text-ink"
                       }`}
                     >
                       {tab.label}
                     </Text>
-                  </Pressable>
+                  </AnimatedPressable>
                 );
               })}
             </View>
@@ -606,6 +798,12 @@ export function LoanFormModal({
                         }`}
                         onPress={() => {
                           setInterestType(opt.key as LoanInterestType);
+                          if (fieldErrors.dueDate) {
+                            setFieldErrors((prev) => ({
+                              ...prev,
+                              dueDate: undefined,
+                            }));
+                          }
                           if (opt.key === "percentage_daily") setTermUnits("15");
                           else if (opt.key === "percentage_weekly")
                             setTermUnits("4");
@@ -665,7 +863,7 @@ export function LoanFormModal({
                     <Text className="text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">
                       Agreed Term (Days)
                     </Text>
-                    <View className="flex-row gap-2">
+                    <View className="flex-row gap-1.5">
                       {[
                         { key: "7", label: "7 Days" },
                         { key: "15", label: "15 Days" },
@@ -674,7 +872,7 @@ export function LoanFormModal({
                       ].map((opt) => (
                         <Pressable
                           key={opt.key}
-                          className={`flex-1 py-2 px-2 rounded-xl border items-center ${
+                          className={`flex-1 min-h-[38px] py-2 px-1 rounded-xl border items-center justify-center ${
                             termUnits === opt.key
                               ? "bg-forest-900 border-forest-900"
                               : "bg-white border-border"
@@ -682,6 +880,9 @@ export function LoanFormModal({
                           onPress={() => setTermUnits(opt.key)}
                         >
                           <Text
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.78}
                             className={`text-xs font-bold ${
                               termUnits === opt.key ? "text-white" : "text-ink"
                             }`}
@@ -699,7 +900,7 @@ export function LoanFormModal({
                     <Text className="text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">
                       Agreed Term (Weeks)
                     </Text>
-                    <View className="flex-row gap-2">
+                    <View className="flex-row gap-1.5">
                       {[
                         { key: "1", label: "1 Wk" },
                         { key: "2", label: "2 Wks" },
@@ -708,7 +909,7 @@ export function LoanFormModal({
                       ].map((opt) => (
                         <Pressable
                           key={opt.key}
-                          className={`flex-1 py-2 px-2 rounded-xl border items-center ${
+                          className={`flex-1 min-h-[38px] py-2 px-1 rounded-xl border items-center justify-center ${
                             termUnits === opt.key
                               ? "bg-forest-900 border-forest-900"
                               : "bg-white border-border"
@@ -716,6 +917,9 @@ export function LoanFormModal({
                           onPress={() => setTermUnits(opt.key)}
                         >
                           <Text
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.78}
                             className={`text-xs font-bold ${
                               termUnits === opt.key ? "text-white" : "text-ink"
                             }`}
@@ -733,7 +937,7 @@ export function LoanFormModal({
                     <Text className="text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">
                       Agreed Term (Months)
                     </Text>
-                    <View className="flex-row gap-2">
+                    <View className="flex-row gap-1.5">
                       {[
                         { key: "1", label: "1 Mo" },
                         { key: "2", label: "2 Mos" },
@@ -742,7 +946,7 @@ export function LoanFormModal({
                       ].map((opt) => (
                         <Pressable
                           key={opt.key}
-                          className={`flex-1 py-2 px-2 rounded-xl border items-center ${
+                          className={`flex-1 min-h-[38px] py-2 px-1 rounded-xl border items-center justify-center ${
                             termUnits === opt.key
                               ? "bg-forest-900 border-forest-900"
                               : "bg-white border-border"
@@ -750,6 +954,9 @@ export function LoanFormModal({
                           onPress={() => setTermUnits(opt.key)}
                         >
                           <Text
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.78}
                             className={`text-xs font-bold ${
                               termUnits === opt.key ? "text-white" : "text-ink"
                             }`}
@@ -768,7 +975,12 @@ export function LoanFormModal({
             {["none", "fixed_amount", "percentage_flat"].includes(
               interestType,
             ) ? (
-              <View className="mb-4">
+              <View
+                className="mb-4"
+                onLayout={(e) => {
+                  fieldYRef.current.dueDate = e.nativeEvent.layout.y;
+                }}
+              >
                 <Text className="text-xs font-bold text-ink uppercase tracking-wider mb-2">
                   Due Date / Tingbayad
                 </Text>
@@ -789,6 +1001,10 @@ export function LoanFormModal({
                       }`}
                       onPress={() => {
                         setDueDateDays(opt.key as any);
+                        setFieldErrors((prev) => ({
+                          ...prev,
+                          dueDate: undefined,
+                        }));
                         if (opt.key === "custom" && !customDueDate) {
                           setCustomDueDate(addDays(effectiveLoanDate, 30));
                         }
@@ -806,17 +1022,49 @@ export function LoanFormModal({
                 </View>
                 {dueDateDays === "custom" && (
                   <View className="mb-2">
-                    <TextInput
-                      placeholder="YYYY-MM-DD (e.g. 2026-11-30)"
-                      placeholderTextColor="#9CA3AF"
-                      value={customDueDate}
-                      onChangeText={setCustomDueDate}
-                      maxLength={10}
-                      className="rounded-xl border border-border bg-white px-3.5 py-2.5 text-sm text-ink"
-                    />
-                    <Text className="text-[11px] text-slate-500 mt-1">
-                      Format: YYYY-MM-DD (Year-Month-Day)
-                    </Text>
+                    <Animated.View style={dueDateShake.animatedStyle}>
+                      <TextInput
+                        ref={customDueDateRef}
+                        placeholder="YYYY-MM-DD (e.g. 2026-11-30)"
+                        placeholderTextColor="#9CA3AF"
+                        value={customDueDate}
+                        onChangeText={(text) => {
+                          setCustomDueDate(text);
+                          if (fieldErrors.dueDate) {
+                            setFieldErrors((prev) => ({
+                              ...prev,
+                              dueDate: undefined,
+                            }));
+                          }
+                        }}
+                        maxLength={10}
+                        className={`rounded-xl border bg-white px-3.5 py-2.5 text-sm text-ink ${
+                          fieldErrors.dueDate
+                            ? "border-danger bg-red-50/20"
+                            : "border-border"
+                        }`}
+                      />
+                    </Animated.View>
+                    {fieldErrors.dueDate ? (
+                      <View
+                        accessibilityRole="alert"
+                        accessibilityLiveRegion="polite"
+                        className="flex-row items-center gap-1 mt-1.5 ml-1"
+                      >
+                        <Ionicons
+                          name="alert-circle"
+                          size={13}
+                          color="#B83D3D"
+                        />
+                        <Text className="text-xs font-semibold text-danger flex-1">
+                          {fieldErrors.dueDate}
+                        </Text>
+                      </View>
+                    ) : (
+                      <Text className="text-[11px] text-slate-500 mt-1">
+                        Format: YYYY-MM-DD (Year-Month-Day)
+                      </Text>
+                    )}
                   </View>
                 )}
                 {previewDueDate && (
@@ -873,20 +1121,23 @@ export function LoanFormModal({
                   </View>
                 </View>
 
-                <View className="flex-row justify-between items-center">
-                  <Text className="text-xs text-slate-600">
+                <View className="flex-row justify-between items-center gap-3">
+                  <Text className="flex-1 min-w-0 text-xs text-slate-600">
                     Principal (Gipautang):
                   </Text>
                   <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
                     style={{ fontVariant: ["tabular-nums"] }}
-                    className="text-sm font-bold text-ink"
+                    className="text-sm font-bold text-ink shrink max-w-[55%] text-right"
                   >
                     {formatPHP(principalMinor)}
                   </Text>
                 </View>
 
-                <View className="flex-row justify-between items-center">
-                  <View>
+                <View className="flex-row justify-between items-center gap-3">
+                  <View className="flex-1 min-w-0">
                     <Text className="text-xs text-slate-600">
                       Interest / Tubo:
                     </Text>
@@ -897,19 +1148,22 @@ export function LoanFormModal({
                     ) : null}
                   </View>
                   <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
                     style={{ fontVariant: ["tabular-nums"] }}
-                    className="text-sm font-bold text-amber-700"
+                    className="text-sm font-bold text-amber-700 shrink max-w-[55%] text-right"
                   >
                     +{formatPHP(calculatedFeeMinor)}
                   </Text>
                 </View>
 
                 {previewDueDate ? (
-                  <View className="flex-row justify-between items-center">
-                    <Text className="text-xs text-slate-600">
+                  <View className="flex-row justify-between items-center gap-3">
+                    <Text className="flex-1 min-w-0 text-xs text-slate-600">
                       Due Date (Tingbayad):
                     </Text>
-                    <Text className="text-xs font-bold text-forest-900">
+                    <Text className="text-xs font-bold text-forest-900 shrink-0">
                       {previewDueDate}
                     </Text>
                   </View>
@@ -917,13 +1171,13 @@ export function LoanFormModal({
               </View>
 
               <View
-                className="px-4 py-3.5 border-t flex-row justify-between items-baseline"
+                className="px-4 py-3.5 border-t flex-row justify-between items-baseline gap-3"
                 style={{
                   backgroundColor: "#F1FAF4",
                   borderTopColor: "#D5ECDD",
                 }}
               >
-                <View>
+                <View className="shrink-0">
                   <Text className="text-sm font-black text-forest-900">
                     Total to Collect
                   </Text>
@@ -935,8 +1189,11 @@ export function LoanFormModal({
                   </Text>
                 </View>
                 <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.72}
                   style={{ fontVariant: ["tabular-nums"] }}
-                  className="text-xl font-black text-forest-900"
+                  className="flex-1 min-w-0 text-right text-xl font-black text-forest-900"
                 >
                   {formatPHP(totalLoanDueMinor)}
                 </Text>
@@ -944,17 +1201,24 @@ export function LoanFormModal({
             </View>
 
             {/* Submit Button */}
-            <Pressable
+            <AnimatedPressable
+              variant="button"
+              haptic="none"
               disabled={isSubmitting}
-              className={`min-h-[52px] py-4 rounded-2xl items-center justify-center mb-8 shadow-xs ${
+              containerClassName="mb-8"
+              className={`min-h-[52px] py-4 px-4 rounded-2xl items-center justify-center shadow-xs ${
                 !selectedBorrowerId || principalMinor <= 0
-                  ? "bg-slate-300 active:bg-slate-300"
-                  : "bg-forest-900 active:bg-forest-900/90"
+                  ? "bg-slate-300"
+                  : "bg-forest-900"
               }`}
               onPress={handleSave}
+              accessibilityRole="button"
             >
               <Text
-                className={`font-extrabold text-base ${
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}
+                className={`font-extrabold text-base text-center ${
                   !selectedBorrowerId || principalMinor <= 0
                     ? "text-slate-600"
                     : "text-white"
@@ -968,7 +1232,7 @@ export function LoanFormModal({
                   ? "Ibutang ang Kantidad (Enter Amount)"
                   : "Ilista ang Pautang (Save Loan)"}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           </ScrollView>
 
           {/* Borrower Selector Picker Modal */}
@@ -1037,15 +1301,21 @@ export function LoanFormModal({
                   }}
                   className="flex-row items-center justify-between p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 mb-3 active:bg-emerald-100"
                 >
-                  <View className="flex-row items-center gap-2.5">
-                    <View className="w-8 h-8 rounded-full bg-forest items-center justify-center">
+                  <View className="flex-row items-center gap-2.5 flex-1 min-w-0 mr-2">
+                    <View className="w-8 h-8 rounded-full bg-forest items-center justify-center shrink-0">
                       <Ionicons name="person-add" size={15} color="#FFFFFF" />
                     </View>
-                    <View>
-                      <Text className="text-xs font-black text-forest-900">
+                    <View className="flex-1 min-w-0">
+                      <Text
+                        numberOfLines={1}
+                        className="text-xs font-black text-forest-900"
+                      >
                         + Dugang Bag-ong Mangungutang
                       </Text>
-                      <Text className="text-[11px] text-emerald-800">
+                      <Text
+                        numberOfLines={1}
+                        className="text-[11px] text-emerald-800"
+                      >
                         Wala pa sa listahan? Ilista una diri.
                       </Text>
                     </View>
@@ -1085,6 +1355,10 @@ export function LoanFormModal({
                             key={b.id}
                             onPress={() => {
                               setSelectedBorrowerId(b.id);
+                              setFieldErrors((prev) => ({
+                                ...prev,
+                                borrower: undefined,
+                              }));
                               setIsBorrowerPickerOpen(false);
                             }}
                             className={`flex-row items-center justify-between p-3.5 rounded-2xl border shadow-xs ${
@@ -1093,9 +1367,9 @@ export function LoanFormModal({
                                 : "bg-white border-border active:border-forest"
                             }`}
                           >
-                            <View className="flex-row items-center gap-3 flex-1 mr-2">
+                            <View className="flex-row items-center gap-3 flex-1 min-w-0 mr-2">
                               <View
-                                className={`w-10 h-10 rounded-full items-center justify-center ${
+                                className={`w-10 h-10 rounded-full items-center justify-center shrink-0 ${
                                   isSelected ? "bg-forest-900" : "bg-forest-900/10"
                                 }`}
                               >
@@ -1105,16 +1379,16 @@ export function LoanFormModal({
                                   color={isSelected ? "#FFFFFF" : "#173D35"}
                                 />
                               </View>
-                              <View className="flex-1">
+                              <View className="flex-1 min-w-0">
                                 <View className="flex-row items-center gap-2">
                                   <Text
                                     numberOfLines={1}
-                                    className="text-base font-extrabold text-forest-900"
+                                    className="shrink text-base font-extrabold text-forest-900"
                                   >
                                     {b.name}
                                   </Text>
                                   {tag && (
-                                    <View className="px-2 py-0.5 rounded bg-emerald-100 border border-emerald-200">
+                                    <View className="px-2 py-0.5 rounded bg-emerald-100 border border-emerald-200 shrink-0">
                                       <Text className="text-[10px] font-bold text-emerald-800">
                                         {tag}
                                       </Text>

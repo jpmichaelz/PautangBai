@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   View,
   Text,
@@ -11,7 +11,7 @@ import {
   Platform,
   type ListRenderItemInfo,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 import { useSQLiteContext } from "expo-sqlite";
 import { Ionicons } from "@expo/vector-icons";
@@ -66,6 +66,7 @@ function getOverdueBucket(item: DirectoryItem): number {
 }
 
 export default function BorrowersScreen() {
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const router = useRouter();
   const db = useSQLiteContext();
@@ -105,12 +106,17 @@ export default function BorrowersScreen() {
   >(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
+  const lastHandledActionRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (params.action === "new_borrower") {
-      setEditingBorrower(null);
-      setIsBorrowerModalVisible(true);
-    }
-  }, [params.action, params.t]);
+    if (params.action !== "new_borrower") return;
+    const actionKey = `${params.action}:${params.t ?? ""}`;
+    if (lastHandledActionRef.current === actionKey) return;
+    lastHandledActionRef.current = actionKey;
+    setEditingBorrower(null);
+    setIsBorrowerModalVisible(true);
+    navigation?.setParams?.({ action: undefined, t: undefined });
+  }, [navigation, params.action, params.t]);
 
   const loadData = useCallback(async () => {
     try {
@@ -510,41 +516,47 @@ export default function BorrowersScreen() {
                 </View>
 
                 <View className="p-4 gap-3.5">
-                  <View className="flex-row items-start justify-between gap-3">
-                    <View className="flex-1">
-                      <Text className="text-mint/85 text-xs font-semibold">
+                  <View className="gap-1">
+                    <View className="flex-row items-center justify-between gap-2">
+                      <Text
+                        numberOfLines={1}
+                        className="flex-1 min-w-0 text-mint/85 text-xs font-semibold"
+                      >
                         Remaining Balance
                       </Text>
-                      <RollingNumber
-                        value={totalOutstandingMinor}
-                        className="text-white text-3xl font-black tracking-tight mt-0.5"
-                      />
-                    </View>
 
-                    <View
-                      className={`px-2.5 py-1 rounded-full border flex-row items-center gap-1.5 shrink-0 ${
-                        overdueDebtsCount > 0
-                          ? "bg-amber-500/15 border-amber-400/35"
-                          : "bg-white/10 border-white/15"
-                      }`}
-                    >
                       <View
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          overdueDebtsCount > 0 ? "bg-amber-400" : "bg-frog"
-                        }`}
-                      />
-                      <Text
-                        style={{ fontVariant: ["tabular-nums"] }}
-                        className={`text-[11px] font-bold ${
+                        className={`px-2.5 py-1 rounded-full border flex-row items-center gap-1.5 shrink-0 ${
                           overdueDebtsCount > 0
-                            ? "text-amber-300"
-                            : "text-mint"
+                            ? "bg-amber-500/15 border-amber-400/35"
+                            : "bg-white/10 border-white/15"
                         }`}
                       >
-                        {overdueDebtsCount > 0
-                          ? `${overdueDebtsCount} overdue`
-                          : `${borrowers.length} ${borrowers.length === 1 ? "borrower" : "borrowers"}`}
-                      </Text>
+                        <View
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            overdueDebtsCount > 0 ? "bg-amber-400" : "bg-frog"
+                          }`}
+                        />
+                        <Text
+                          style={{ fontVariant: ["tabular-nums"] }}
+                          className={`text-[11px] font-bold ${
+                            overdueDebtsCount > 0
+                              ? "text-amber-300"
+                              : "text-mint"
+                          }`}
+                        >
+                          {overdueDebtsCount > 0
+                            ? `${overdueDebtsCount} overdue`
+                            : `${borrowers.length} ${borrowers.length === 1 ? "borrower" : "borrowers"}`}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View className="min-w-0">
+                      <RollingNumber
+                        value={totalOutstandingMinor}
+                        className="text-white text-3xl font-black tracking-tight"
+                      />
                     </View>
                   </View>
 
@@ -557,20 +569,26 @@ export default function BorrowersScreen() {
                       />
                     </View>
                     <View className="flex-row items-center justify-between gap-2">
-                      <Text
-                        numberOfLines={1}
-                        style={{ fontVariant: ["tabular-nums"] }}
-                        className="text-[11px] font-medium text-mint/80"
-                      >
-                        Collected{" "}
-                        <Text className="font-bold text-white">
+                      <View className="flex-1 min-w-0 flex-row items-baseline gap-1">
+                        <Text className="text-[11px] font-medium text-mint/80 shrink-0">
+                          Collected
+                        </Text>
+                        <Text
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.8}
+                          style={{ fontVariant: ["tabular-nums"] }}
+                          className="flex-1 min-w-0 text-[11px] font-bold text-white"
+                        >
                           {formatPHP(totalCollectedMinor)}
                         </Text>
-                      </Text>
+                      </View>
                       <Text
                         numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.8}
                         style={{ fontVariant: ["tabular-nums"] }}
-                        className="text-[11px] font-semibold text-mint/85"
+                        className="shrink min-w-0 max-w-[52%] text-right text-[11px] font-semibold text-mint/85"
                       >
                         {overdueDebtsCount > 0
                           ? `${overallPercentRepaid}% repaid · ${borrowers.length} ${borrowers.length === 1 ? "borrower" : "borrowers"}`
@@ -583,9 +601,9 @@ export default function BorrowersScreen() {
                 </View>
               </View>
 
-              {/* Search Bar + Sort Action (Matched Height, Fixed Sort Width) */}
+              {/* Search Bar + Sort Action */}
               <View className="flex-row items-center gap-2">
-                <View className="flex-1 h-11 flex-row items-center px-3.5 rounded-xl bg-white border border-border shadow-xs">
+                <View className="flex-1 min-w-0 h-11 flex-row items-center px-3.5 rounded-xl bg-white border border-border shadow-xs">
                   <Ionicons
                     name="search"
                     size={17}
@@ -611,7 +629,7 @@ export default function BorrowersScreen() {
                   )}
                 </View>
 
-                {/* Sort Button (Fixed 108px width so size never jumps on cycle) */}
+                {/* Sort Button */}
                 <Pressable
                   onPress={() =>
                     setSortOrder((prev) => {
@@ -620,7 +638,7 @@ export default function BorrowersScreen() {
                       return SORT_CYCLE[nextIdx];
                     })
                   }
-                  className="h-11 w-[108px] rounded-xl bg-white border border-border shadow-xs flex-row items-center justify-center gap-1.5 active:bg-slate-50"
+                  className="h-11 min-w-[104px] px-3 shrink-0 rounded-xl bg-white border border-border shadow-xs flex-row items-center justify-center gap-1.5 active:bg-slate-50"
                   accessibilityRole="button"
                   accessibilityLabel={`Sort by ${SORT_LABELS[sortOrder]}`}
                 >
@@ -631,6 +649,8 @@ export default function BorrowersScreen() {
                   />
                   <Text
                     numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.85}
                     className="text-xs font-extrabold text-forest-900"
                   >
                     {SORT_LABELS[sortOrder]}
@@ -682,6 +702,9 @@ export default function BorrowersScreen() {
                     >
                       <Text
                         numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.8}
+                        maxFontSizeMultiplier={1.15}
                         style={[
                           styles.chipText,
                           isSelected
@@ -706,6 +729,7 @@ export default function BorrowersScreen() {
                           ]}
                         >
                           <Text
+                            maxFontSizeMultiplier={1.15}
                             style={[
                               styles.badgeText,
                               isSelected
@@ -742,7 +766,7 @@ export default function BorrowersScreen() {
           contentContainerStyle={{
             paddingHorizontal: 16,
             paddingTop: 6,
-            paddingBottom: 100,
+            paddingBottom: Math.max(insets.bottom, 12) + 108,
             gap: 12,
           }}
           ListEmptyComponent={
@@ -974,9 +998,12 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   filterChip: {
-    flex: 1,
-    height: 40,
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0,
+    minHeight: 40,
     paddingHorizontal: 6,
+    paddingVertical: 8,
     borderRadius: 12,
     borderWidth: 1,
     flexDirection: "row",
@@ -999,6 +1026,7 @@ const styles = StyleSheet.create({
   chipText: {
     fontSize: 12,
     fontWeight: "800",
+    flexShrink: 1,
   },
   chipTextSelected: {
     color: Colors.light.card,
@@ -1013,6 +1041,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 9999,
+    flexShrink: 0,
   },
   badgeSelected: {
     backgroundColor: "rgba(255, 255, 255, 0.2)",

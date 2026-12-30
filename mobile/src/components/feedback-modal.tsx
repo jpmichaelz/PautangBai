@@ -1,7 +1,26 @@
-import React from "react";
-import { View, Text, Pressable, StyleSheet } from "react-native";
-import { Frog, FrogMood } from "@/components/frog";
+import React, { useEffect } from "react";
+import {
+  AccessibilityInfo,
+  View,
+  Text,
+  Pressable,
+  StyleSheet,
+} from "react-native";
+import Animated, {
+  cancelAnimation,
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
+import { type FrogMood } from "@/components/frog";
+import { FrogCheckBadge } from "@/components/frog-check-badge";
+import { AnimatedPressable } from "@/components/animated-pressable";
+import { triggerHaptic } from "@/utils/haptics";
+
+const EASE_OUT = Easing.out(Easing.cubic);
 
 export interface FeedbackModalProps {
   visible: boolean;
@@ -30,83 +49,144 @@ export function FeedbackModal({
   secondaryButtonText,
   onSecondaryPress,
 }: FeedbackModalProps) {
+  const reducedMotion = useReducedMotion();
+  const backdropOpacity = useSharedValue(0);
+  const cardOpacity = useSharedValue(0);
+  const cardScale = useSharedValue(reducedMotion ? 1 : 0.96);
+  const cardTranslateY = useSharedValue(reducedMotion ? 0 : 14);
+
+  useEffect(() => {
+    if (!visible) return;
+    AccessibilityInfo.announceForAccessibility(`${title}. ${message}`);
+    triggerHaptic(type === "success" ? "success" : "error");
+  }, [visible, title, message, type]);
+
+  useEffect(() => {
+    if (!visible) {
+      backdropOpacity.set(0);
+      cardOpacity.set(0);
+      cardScale.set(reducedMotion ? 1 : 0.96);
+      cardTranslateY.set(reducedMotion ? 0 : 14);
+      return;
+    }
+
+    if (reducedMotion) {
+      backdropOpacity.set(withTiming(1, { duration: 140 }));
+      cardOpacity.set(withTiming(1, { duration: 140 }));
+      cardScale.set(1);
+      cardTranslateY.set(0);
+    } else {
+      backdropOpacity.set(0);
+      cardOpacity.set(0);
+      cardScale.set(0.96);
+      cardTranslateY.set(14);
+
+      backdropOpacity.set(withTiming(1, { duration: 180, easing: EASE_OUT }));
+      cardOpacity.set(withTiming(1, { duration: 200, easing: EASE_OUT }));
+      cardScale.set(withTiming(1, { duration: 220, easing: EASE_OUT }));
+      cardTranslateY.set(withTiming(0, { duration: 220, easing: EASE_OUT }));
+    }
+
+    return () => {
+      cancelAnimation(backdropOpacity);
+      cancelAnimation(cardOpacity);
+      cancelAnimation(cardScale);
+      cancelAnimation(cardTranslateY);
+    };
+  }, [
+    backdropOpacity,
+    cardOpacity,
+    cardScale,
+    cardTranslateY,
+    reducedMotion,
+    visible,
+  ]);
+
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: backdropOpacity.value,
+  }));
+
+  const cardStyle = useAnimatedStyle(() => ({
+    opacity: cardOpacity.value,
+    transform: [
+      { translateY: cardTranslateY.value },
+      { scale: cardScale.value },
+    ],
+  }));
+
   if (!visible) return null;
 
-  const defaultMood: FrogMood = type === "success" ? "celebrate" : "error";
-  const frogMood = mood || defaultMood;
   const isSuccess = type === "success";
+  const frogMood: FrogMood = mood || (isSuccess ? "celebrate" : "thinking");
 
   return (
-    <Pressable style={styles.overlay} onPress={onClose}>
-      <Pressable style={styles.card} onPress={() => {}}>
-        {/* Mascot Circle */}
-        <View
-          style={[
-            styles.mascotContainer,
-            isSuccess ? styles.successGlow : styles.errorGlow,
-          ]}
-        >
-          <Frog mood={frogMood} size={92} />
-        </View>
+    <View style={styles.overlay} accessibilityViewIsModal>
+      <Animated.View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]}
+      />
 
-        {/* Badge */}
-        <View
-          style={[
-            styles.badge,
-            isSuccess ? styles.successBadge : styles.errorBadge,
-          ]}
-        >
-          <Ionicons
-            name={isSuccess ? "checkmark-circle" : "alert-circle"}
-            size={13}
-            color={isSuccess ? "#15803D" : "#B91C1C"}
-          />
-          <Text
-            style={[
-              styles.badgeText,
-              isSuccess ? styles.successBadgeText : styles.errorBadgeText,
-            ]}
-          >
-            {isSuccess ? "SUCCESS" : "NOTICE"}
-          </Text>
-        </View>
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={onClose}
+        accessibilityRole="button"
+        accessibilityLabel="Dismiss dialog"
+      />
 
-        {/* Title & Message */}
-        <Text style={styles.title}>{title}</Text>
-        <Text style={styles.message}>{message}</Text>
-
-        {/* Action Buttons */}
-        {/* Background lives on inner Views: style functions on Pressable get dropped by NativeWind interop. */}
-        <View style={styles.actions}>
-          <Pressable
-            onPress={onPrimaryPress ?? onClose}
-            accessibilityRole="button"
-          >
-            <View
-              style={[
-                styles.button,
-                isSuccess ? styles.successButton : styles.errorButton,
-              ]}
-            >
-              {primaryIcon && (
-                <Ionicons name={primaryIcon} size={20} color="#FFFFFF" />
-              )}
-              <Text style={styles.buttonText}>{buttonText}</Text>
+      <View style={styles.centerLayer} pointerEvents="box-none">
+        <Animated.View style={[styles.cardWrap, cardStyle]}>
+          <View style={styles.card}>
+            <View style={styles.badgeWrap}>
+              <FrogCheckBadge type={type} mood={frogMood} size="lg" />
             </View>
-          </Pressable>
 
-          {secondaryButtonText && onSecondaryPress && (
-            <Pressable onPress={onSecondaryPress} accessibilityRole="button">
-              <View style={styles.secondaryButton}>
-                <Text style={styles.secondaryButtonText}>
-                  {secondaryButtonText}
-                </Text>
-              </View>
-            </Pressable>
-          )}
-        </View>
-      </Pressable>
-    </Pressable>
+            <Text style={styles.title}>{title}</Text>
+            <Text style={styles.message}>{message}</Text>
+
+            {/* Background lives on inner Views: style functions on Pressable get dropped by NativeWind interop. */}
+            <View style={styles.actions}>
+              <AnimatedPressable
+                variant="button"
+                containerStyle={styles.actionItem}
+                onPress={onPrimaryPress ?? onClose}
+                accessibilityRole="button"
+                accessibilityLabel={buttonText}
+              >
+                <View
+                  style={[
+                    styles.button,
+                    isSuccess ? styles.successButton : styles.errorButton,
+                  ]}
+                >
+                  {primaryIcon && (
+                    <Ionicons name={primaryIcon} size={20} color="#FFFFFF" />
+                  )}
+                  <Text style={styles.buttonText}>{buttonText}</Text>
+                </View>
+              </AnimatedPressable>
+
+              {secondaryButtonText && onSecondaryPress && (
+                <AnimatedPressable
+                  variant="chip"
+                  haptic="light"
+                  containerStyle={styles.actionItem}
+                  onPress={onSecondaryPress}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={secondaryButtonText}
+                >
+                  <View style={styles.secondaryButton}>
+                    <Text style={styles.secondaryButtonText}>
+                      {secondaryButtonText}
+                    </Text>
+                  </View>
+                </AnimatedPressable>
+              )}
+            </View>
+          </View>
+        </Animated.View>
+      </View>
+    </View>
   );
 }
 
@@ -117,78 +197,43 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: "rgba(15, 38, 33, 0.72)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 24,
     zIndex: 9999,
     elevation: 50,
   },
+  backdrop: {
+    backgroundColor: "rgba(15, 38, 33, 0.45)",
+  },
+  centerLayer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+  },
+  cardWrap: {
+    width: "100%",
+    maxWidth: 332,
+  },
   card: {
     width: "100%",
-    maxWidth: 340,
     backgroundColor: "#FFFFFF",
     borderRadius: 28,
     paddingHorizontal: 24,
     paddingTop: 28,
     paddingBottom: 22,
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.25,
-    shadowRadius: 18,
-    elevation: 12,
-  },
-  mascotContainer: {
-    width: 110,
-    height: 110,
-    borderRadius: 55,
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 14,
-  },
-  successGlow: {
-    backgroundColor: "#DCFCE7",
-    borderWidth: 2,
-    borderColor: "#BBF7D0",
-  },
-  errorGlow: {
-    backgroundColor: "#FEE2E2",
-    borderWidth: 2,
-    borderColor: "#FECACA",
-  },
-  badge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 20,
-    marginBottom: 10,
-  },
-  successBadge: {
-    backgroundColor: "#F0FDF4",
     borderWidth: 1,
-    borderColor: "#86EFAC",
+    borderColor: "#E2ECE7",
+    shadowColor: "#0F2621",
+    shadowOffset: { width: 0, height: 14 },
+    shadowOpacity: 0.2,
+    shadowRadius: 24,
+    elevation: 14,
   },
-  errorBadge: {
-    backgroundColor: "#FEF2F2",
-    borderWidth: 1,
-    borderColor: "#FCA5A5",
-  },
-  badgeText: {
-    fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 0.8,
-  },
-  successBadgeText: {
-    color: "#166534",
-  },
-  errorBadgeText: {
-    color: "#991B1B",
+  badgeWrap: {
+    marginBottom: 16,
   },
   title: {
-    fontSize: 18,
+    fontSize: 19,
     fontWeight: "900",
     color: "#173D35",
     textAlign: "center",
@@ -196,57 +241,52 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
   },
   message: {
-    fontSize: 13,
-    color: "#64748B",
+    fontSize: 13.5,
+    color: "#66716D",
     textAlign: "center",
-    lineHeight: 18,
-    marginBottom: 20,
-    paddingHorizontal: 8,
+    lineHeight: 19,
+    marginBottom: 22,
+    paddingHorizontal: 6,
   },
   actions: {
     width: "100%",
-    gap: 10,
-    padding: 10,
-    borderRadius: 20,
-    backgroundColor: "#F4F8F6",
-    borderWidth: 1,
-    borderColor: "#E2ECE7",
+    gap: 8,
+  },
+  actionItem: {
+    width: "100%",
   },
   button: {
     width: "100%",
-    minHeight: 52,
-    borderRadius: 16,
+    minHeight: 50,
+    borderRadius: 999,
     flexDirection: "row",
     gap: 8,
     justifyContent: "center",
     alignItems: "center",
+    paddingHorizontal: 20,
   },
   successButton: {
     backgroundColor: "#173D35",
   },
   errorButton: {
-    backgroundColor: "#B91C1C",
+    backgroundColor: "#B83D3D",
   },
   buttonText: {
     color: "#FFFFFF",
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: "800",
-    letterSpacing: 0.4,
+    letterSpacing: 0.2,
   },
   secondaryButton: {
     width: "100%",
-    minHeight: 48,
-    borderRadius: 16,
+    minHeight: 44,
+    borderRadius: 999,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1.5,
-    borderColor: "#173D35",
   },
   secondaryButtonText: {
-    color: "#173D35",
-    fontSize: 14,
-    fontWeight: "800",
-    letterSpacing: 0.3,
+    color: "#287A63",
+    fontSize: 13.5,
+    fontWeight: "700",
   },
 });

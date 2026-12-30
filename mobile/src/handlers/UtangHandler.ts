@@ -28,14 +28,19 @@ export interface UtangFormInput {
   loanNotes: string;
 }
 
+export type UtangValidationField =
+  | "borrower"
+  | "principal"
+  | "loanDate"
+  | "dueDate";
+
 export interface UtangFeedbackError {
   type: "error";
   mood?: FrogMood;
   title: string;
   message: string;
   buttonText?: string;
-  openBorrowerPicker?: boolean;
-  showValidation?: boolean;
+  field?: UtangValidationField;
 }
 
 export type UtangValidationResult =
@@ -99,8 +104,7 @@ export function validateUtangInput(
         message:
           "Palihug pagpili o pagdugang og mangungutang una ilista kining pautang.",
         buttonText: "Pili og Mangungutang",
-        openBorrowerPicker: true,
-        showValidation: true,
+        field: "borrower",
       },
     };
   }
@@ -115,7 +119,7 @@ export function validateUtangInput(
         message:
           "Palihug ibutang ang insaktong kantidad sa pautang (pananglitan: ₱1,000 o ₱5,000).",
         buttonText: "Tarunga ang Kantidad",
-        showValidation: true,
+        field: "principal",
       },
     };
   }
@@ -135,6 +139,7 @@ export function validateUtangInput(
           message:
             "Palihug gamita ang YYYY-MM-DD nga format (pananglitan: 2026-10-15).",
           buttonText: "Tarunga ang Petsa",
+          field: "loanDate",
         },
       };
     }
@@ -158,6 +163,7 @@ export function validateUtangInput(
           message:
             "Palihug gamita ang YYYY-MM-DD nga format (pananglitan: 2026-11-30).",
           buttonText: "Tarunga ang Petsa",
+          field: "dueDate",
         },
       };
     }
@@ -170,6 +176,7 @@ export function validateUtangInput(
           title: "Sayop ang Tingbayad (Due Date)",
           message: `Ang tingbayad (${trimmedDue}) dili pwede mas sayo kaysa petsa sa utang (${loanDateStr}).`,
           buttonText: "Tarunga ang Petsa",
+          field: "dueDate",
         },
       };
     }

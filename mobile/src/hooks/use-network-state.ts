@@ -1,9 +1,15 @@
-import { useNetworkState } from "expo-network";
+import { type NetworkState, useNetworkState } from "expo-network";
 
-export function useIsOnline(): boolean {
-  const networkState = useNetworkState();
+export function isNetworkStateOnline(networkState: NetworkState): boolean {
+  if (networkState.isConnected === undefined) {
+    return true;
+  }
   return (
     Boolean(networkState.isConnected) &&
     networkState.isInternetReachable !== false
   );
+}
+
+export function useIsOnline(): boolean {
+  return isNetworkStateOnline(useNetworkState());
 }

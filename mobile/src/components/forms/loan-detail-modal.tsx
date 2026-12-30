@@ -137,11 +137,11 @@ export function LoanDetailModal({
 
         <SafeAreaView className="flex-1" edges={["top", "bottom"]}>
           {/* Top Bar */}
-          <View className="px-5 pt-5 pb-2 flex-row items-center justify-between">
+          <View className="px-5 pt-5 pb-2 flex-row items-center justify-between gap-2">
             <Pressable
               onPress={onClose}
               hitSlop={12}
-              className="flex-row items-center gap-1.5 py-2 px-3 rounded-full bg-white/80 active:bg-white border border-border shadow-xs"
+              className="flex-row items-center gap-1.5 py-2 px-3 rounded-full bg-white/80 active:bg-white border border-border shadow-xs shrink-0"
               accessibilityLabel="Back"
             >
               <Ionicons name="arrow-back" size={18} color="#173D35" />
@@ -150,7 +150,7 @@ export function LoanDetailModal({
               </Text>
             </Pressable>
 
-            <View className="flex-row items-center gap-2">
+            <View className="flex-row items-center gap-2 shrink">
               {borrower && onEditBorrower && (
                 <Pressable
                   onPress={() => onEditBorrower(borrower)}
@@ -159,8 +159,13 @@ export function LoanDetailModal({
                   accessibilityLabel="Edit Borrower"
                 >
                   <Ionicons name="create-outline" size={14} color="#173D35" />
-                  <Text className="text-xs font-extrabold text-forest-900">
-                    Edit Debtor
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.85}
+                    className="text-xs font-extrabold text-forest-900"
+                  >
+                    Edit
                   </Text>
                 </Pressable>
               )}
@@ -168,11 +173,13 @@ export function LoanDetailModal({
                 <Pressable
                   onPress={confirmDelete}
                   hitSlop={8}
-                  className="flex-row items-center gap-1 py-2 px-3 rounded-full bg-red-50 border border-red-200 active:bg-red-100"
+                  className="flex-row items-center gap-1 py-2 px-3 rounded-full bg-red-50 border border-red-200 active:bg-red-100 shrink-0"
                   accessibilityLabel="Delete Loan"
                 >
                   <Ionicons name="trash-outline" size={14} color="#DC2626" />
-                  <Text className="text-xs font-bold text-danger">Delete</Text>
+                  <Text numberOfLines={1} className="text-xs font-bold text-danger">
+                    Delete
+                  </Text>
                 </Pressable>
               )}
             </View>
@@ -247,12 +254,17 @@ export function LoanDetailModal({
               className="rounded-2xl bg-white border overflow-hidden"
             >
               <View className="px-4 pt-4 pb-3 flex-row items-center justify-between gap-2 bg-white">
-                <Text className="text-xs font-bold text-slate uppercase tracking-wider">
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                  className="flex-1 min-w-0 text-xs font-bold text-slate uppercase tracking-wider"
+                >
                   {balance.isPaid ? "Total Settled" : "Remaining Balance"}
                 </Text>
                 {balance.isPaid ? (
                   <View
-                    className="px-2.5 py-1 rounded-full flex-row items-center gap-1"
+                    className="px-2.5 py-1 rounded-full flex-row items-center gap-1 shrink-0"
                     style={{ backgroundColor: "#DCFCE7" }}
                   >
                     <Ionicons
@@ -269,7 +281,7 @@ export function LoanDetailModal({
                   </View>
                 ) : balance.isOverdue ? (
                   <View
-                    className="px-2.5 py-1 rounded-full flex-row items-center gap-1"
+                    className="px-2.5 py-1 rounded-full flex-row items-center gap-1 shrink-0"
                     style={{ backgroundColor: "#FEE2E2" }}
                   >
                     <Ionicons
@@ -286,7 +298,7 @@ export function LoanDetailModal({
                   </View>
                 ) : isDueToday ? (
                   <View
-                    className="px-2.5 py-1 rounded-full flex-row items-center gap-1"
+                    className="px-2.5 py-1 rounded-full flex-row items-center gap-1 shrink-0"
                     style={{ backgroundColor: "#FEF3C7" }}
                   >
                     <Ionicons
@@ -303,7 +315,7 @@ export function LoanDetailModal({
                   </View>
                 ) : (
                   <View
-                    className="px-2.5 py-1 rounded-full flex-row items-center gap-1"
+                    className="px-2.5 py-1 rounded-full flex-row items-center gap-1 shrink-0"
                     style={{ backgroundColor: "#E7F6EC" }}
                   >
                     <Ionicons
@@ -335,6 +347,8 @@ export function LoanDetailModal({
               >
                 <Text
                   numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.72}
                   style={{ fontVariant: ["tabular-nums"] }}
                   className={`text-3xl font-black tracking-tight ${
                     balance.isOverdue
@@ -372,23 +386,30 @@ export function LoanDetailModal({
                       style={{ width: `${percentPaid}%` }}
                     />
                   </View>
-                  <View className="flex-row justify-between items-center">
-                    <Text
-                      style={{
-                        fontVariant: ["tabular-nums"],
-                        color: balance.isOverdue
-                          ? "#6E4B4B"
-                          : isDueToday
-                            ? "#6B5836"
-                            : "#4A6157",
-                      }}
-                      className="text-xs font-semibold"
-                    >
-                      Paid:{" "}
-                      <Text className="font-bold text-ink">
+                  <View className="flex-row justify-between items-center gap-2">
+                    <View className="flex-1 min-w-0 flex-row items-baseline gap-1">
+                      <Text
+                        style={{
+                          color: balance.isOverdue
+                            ? "#6E4B4B"
+                            : isDueToday
+                              ? "#6B5836"
+                              : "#4A6157",
+                        }}
+                        className="text-xs font-semibold shrink-0"
+                      >
+                        Paid:
+                      </Text>
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.78}
+                        style={{ fontVariant: ["tabular-nums"] }}
+                        className="flex-1 min-w-0 text-xs font-bold text-ink"
+                      >
                         {formatPHP(balance.totalPaidMinor)}
                       </Text>
-                    </Text>
+                    </View>
                     <Text
                       style={{
                         fontVariant: ["tabular-nums"],
@@ -397,7 +418,7 @@ export function LoanDetailModal({
                             ? Colors.light.warning
                             : Colors.light.primary,
                       }}
-                      className="text-xs font-extrabold"
+                      className="text-xs font-extrabold shrink-0"
                     >
                       {percentPaid}% Repaid
                     </Text>
@@ -416,19 +437,29 @@ export function LoanDetailModal({
               </Text>
 
               <View className="gap-2.5">
-                <View className="flex-row justify-between items-center">
-                  <Text className="text-xs text-slate font-medium">Principal</Text>
+                <View className="flex-row justify-between items-center gap-3">
+                  <Text className="text-xs text-slate font-medium shrink-0">
+                    Principal
+                  </Text>
                   <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
                     style={{ fontVariant: ["tabular-nums"] }}
-                    className="text-xs font-bold text-ink"
+                    className="flex-1 min-w-0 text-right text-xs font-bold text-ink"
                   >
                     {formatPHP(balance.principalMinor)}
                   </Text>
                 </View>
 
-                <View className="flex-row justify-between items-center">
-                  <Text className="text-xs text-slate font-medium">Interest</Text>
-                  <Text className="text-xs font-bold text-ink">
+                <View className="flex-row justify-between items-center gap-3">
+                  <Text className="text-xs text-slate font-medium shrink-0">
+                    Interest
+                  </Text>
+                  <Text
+                    numberOfLines={2}
+                    className="flex-1 min-w-0 text-right text-xs font-bold text-ink"
+                  >
                     {formatInterestTypeLabel(
                       loan.interest_type,
                       loan.interest_rate,
@@ -438,11 +469,16 @@ export function LoanDetailModal({
                   </Text>
                 </View>
 
-                <View className="flex-row justify-between items-center">
-                  <Text className="text-xs text-slate font-medium">Total Due</Text>
+                <View className="flex-row justify-between items-center gap-3">
+                  <Text className="text-xs text-slate font-medium shrink-0">
+                    Total Due
+                  </Text>
                   <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
                     style={{ fontVariant: ["tabular-nums"] }}
-                    className="text-xs font-black text-forest-900"
+                    className="flex-1 min-w-0 text-right text-xs font-black text-forest-900"
                   >
                     {formatPHP(balance.totalOwedMinor)}
                   </Text>
@@ -450,17 +486,21 @@ export function LoanDetailModal({
 
                 <View className="h-px bg-slate-100 my-1" />
 
-                <View className="flex-row justify-between items-center">
-                  <Text className="text-xs text-slate font-medium">Date Lent</Text>
-                  <Text className="text-xs font-bold text-ink">
+                <View className="flex-row justify-between items-center gap-3">
+                  <Text className="text-xs text-slate font-medium shrink-0">
+                    Date Lent
+                  </Text>
+                  <Text className="flex-1 min-w-0 text-right text-xs font-bold text-ink">
                     {formatReadableDate(loan.loan_date)}
                   </Text>
                 </View>
 
-                <View className="flex-row justify-between items-center">
-                  <Text className="text-xs text-slate font-medium">Due Date</Text>
+                <View className="flex-row justify-between items-center gap-3">
+                  <Text className="text-xs text-slate font-medium shrink-0">
+                    Due Date
+                  </Text>
                   <Text
-                    className={`text-xs font-bold ${
+                    className={`flex-1 min-w-0 text-right text-xs font-bold ${
                       dueInfo.tone === "overdue" && !balance.isPaid
                         ? "text-danger"
                         : "text-ink"
@@ -491,14 +531,20 @@ export function LoanDetailModal({
 
             {/* Payment History Section */}
             <View className="gap-2.5">
-              <View className="flex-row items-center justify-between px-1">
-                <Text className="text-xs font-black text-forest-900 uppercase tracking-widest">
+              <View className="flex-row items-center justify-between gap-2 px-1">
+                <Text
+                  numberOfLines={1}
+                  className="flex-1 min-w-0 text-xs font-black text-forest-900 uppercase tracking-wider"
+                >
                   Payment History ({loanPayments.length})
                 </Text>
                 {loanPayments.length > 0 && (
                   <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
                     style={{ fontVariant: ["tabular-nums"] }}
-                    className="text-xs font-bold text-emerald-800"
+                    className="text-xs font-bold text-emerald-800 shrink max-w-[55%] text-right"
                   >
                     Total: {formatPHP(balance.totalPaidMinor)}
                   </Text>
@@ -536,7 +582,7 @@ export function LoanDetailModal({
                           : ""
                       }`}
                     >
-                      <View className="flex-row items-center gap-3 flex-1 pr-2">
+                      <View className="flex-row items-center gap-3 flex-1 min-w-0 pr-2">
                         <View className="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-200 items-center justify-center shrink-0">
                           <Ionicons
                             name="checkmark"
@@ -544,8 +590,11 @@ export function LoanDetailModal({
                             color="#16A34A"
                           />
                         </View>
-                        <View className="flex-1">
+                        <View className="flex-1 min-w-0">
                           <Text
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.78}
                             style={{ fontVariant: ["tabular-nums"] }}
                             className="text-base font-black text-ink"
                           >

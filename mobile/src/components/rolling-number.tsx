@@ -1,5 +1,12 @@
-import { useCallback, useEffect, useRef } from "react";
-import { StyleProp, TextInput, TextInputProps, TextStyle } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  StyleProp,
+  StyleSheet,
+  TextInput,
+  TextInputProps,
+  TextStyle,
+  useWindowDimensions,
+} from "react-native";
 import { useFocusEffect } from "expo-router";
 import Animated, {
   Easing,
@@ -17,6 +24,33 @@ const AnimatedTextInput = Animated.createAnimatedComponent(TextInput);
 cssInterop(AnimatedTextInput, {
   className: "style",
 });
+
+const TAILWIND_FONT_SIZES: Record<string, number> = {
+  "text-xs": 12,
+  "text-sm": 14,
+  "text-base": 16,
+  "text-lg": 18,
+  "text-xl": 20,
+  "text-2xl": 24,
+  "text-3xl": 30,
+  "text-4xl": 36,
+};
+
+function resolveBaseFontSize(
+  className?: string,
+  style?: StyleProp<TextStyle>,
+): number {
+  const flattened = StyleSheet.flatten(style);
+  if (flattened?.fontSize) return flattened.fontSize;
+  if (className) {
+    const tokens = className.split(/\s+/);
+    for (let i = tokens.length - 1; i >= 0; i--) {
+      const size = TAILWIND_FONT_SIZES[tokens[i]];
+      if (size) return size;
+    }
+  }
+  return 16;
+}
 
 function formatPHPWorklet(minorUnits: number): string {
   "worklet";
@@ -62,16 +96,18 @@ export function RollingNumber({
   style,
 }: RollingNumberProps) {
   const reducedMotion = useReducedMotion();
+  const { fontScale } = useWindowDimensions();
   const animatedValue = useSharedValue(value);
   const hasAnimatedInitial = useRef(false);
   const lastBlurredAtRef = useRef<number | null>(null);
   const valueRef = useRef(value);
+  const [containerWidth, setContainerWidth] = useState(0);
 
   useEffect(() => {
     valueRef.current = value;
 
     if (reducedMotion) {
-      animatedValue.value = value;
+      animatedValue.set(value);
       return;
     }
 
@@ -80,12 +116,14 @@ export function RollingNumber({
       hasAnimatedInitial.current = true;
     }
 
-    animatedValue.value = withDelay(
-      delay,
-      withTiming(value, {
-        duration,
-        easing: Easing.out(Easing.exp),
-      }),
+    animatedValue.set(
+      withDelay(
+        delay,
+        withTiming(value, {
+          duration,
+          easing: Easing.out(Easing.exp),
+        }),
+      ),
     );
   }, [value, duration, delayMs, reducedMotion, animatedValue]);
 
@@ -98,15 +136,17 @@ export function RollingNumber({
 
       if (shouldReplay && target !== 0) {
         if (reducedMotion) {
-          animatedValue.value = target;
+          animatedValue.set(target);
         } else {
-          animatedValue.value = 0;
-          animatedValue.value = withDelay(
-            delayMs,
-            withTiming(target, {
-              duration,
-              easing: Easing.out(Easing.exp),
-            }),
+          animatedValue.set(0);
+          animatedValue.set(
+            withDelay(
+              delayMs,
+              withTiming(target, {
+                duration,
+                easing: Easing.out(Easing.exp),
+              }),
+            ),
           );
         }
       }
@@ -123,16 +163,42 @@ export function RollingNumber({
     } as TextInputProps;
   });
 
+  const formatted = formatPHP(value);
+  const baseFontSize = resolveBaseFontSize(className, style);
+  const effectiveScale = Math.min(Math.max(fontScale || 1, 1), 1.2);
+  const effectiveBaseSize = baseFontSize * effectiveScale;
+  const estimatedWidth = formatted.length * effectiveBaseSize * 0.64;
+  const fittedFontSize =
+    containerWidth > 0 && estimatedWidth > containerWidth
+      ? Math.max(
+          Math.floor(baseFontSize * 0.68),
+          Math.floor(
+            (containerWidth / (formatted.length * 0.64 * effectiveScale)) * 10,
+          ) / 10,
+        )
+      : undefined;
+
   return (
     <AnimatedTextInput
       editable={false}
       pointerEvents="none"
       caretHidden
+      maxFontSizeMultiplier={1.2}
       underlineColorAndroid="transparent"
-      defaultValue={formatPHP(value)}
+      defaultValue={formatted}
       animatedProps={animatedProps}
+      onLayout={(e) => {
+        const w = Math.floor(e.nativeEvent.layout.width);
+        if (w > 0 && w !== containerWidth) {
+          setContainerWidth(w);
+        }
+      }}
       className={className}
-      style={[{ padding: 0, margin: 0, fontVariant: ["tabular-nums"] }, style]}
+      style={[
+        { width: "100%", padding: 0, margin: 0, fontVariant: ["tabular-nums"] },
+        style,
+        fittedFontSize ? { fontSize: fittedFontSize } : undefined,
+      ]}
     />
   );
 }

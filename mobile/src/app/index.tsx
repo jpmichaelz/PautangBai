@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   View,
   Text,
@@ -9,7 +9,7 @@ import {
   StyleSheet,
   Platform,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 import { useSQLiteContext } from "expo-sqlite";
 import { Ionicons } from "@expo/vector-icons";
@@ -56,6 +56,7 @@ function formatOverdueDays(dueDateStr: string | null, todayStr: string): string 
 }
 
 export default function HomeScreen() {
+  const insets = useSafeAreaInsets();
   const isOnline = useIsOnline();
   const navigation = useNavigation<any>();
   const router = useRouter();
@@ -88,11 +89,16 @@ export default function HomeScreen() {
   // Collection Schedule filter
   const [scheduleFilter, setScheduleFilter] = useState<ScheduleFilter>("all");
 
+  const lastHandledActionRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (params.action === "new_loan") {
-      setIsLoanModalVisible(true);
-    }
-  }, [params.action, params.t]);
+    if (params.action !== "new_loan") return;
+    const actionKey = `${params.action}:${params.t ?? ""}`;
+    if (lastHandledActionRef.current === actionKey) return;
+    lastHandledActionRef.current = actionKey;
+    setIsLoanModalVisible(true);
+    navigation?.setParams?.({ action: undefined, t: undefined });
+  }, [navigation, params.action, params.t]);
 
   const loadAllData = useCallback(async () => {
     try {
@@ -384,7 +390,7 @@ export default function HomeScreen() {
           contentContainerStyle={{
             paddingHorizontal: 16,
             paddingTop: 6,
-            paddingBottom: 100,
+            paddingBottom: Math.max(insets.bottom, 12) + 108,
             gap: 14,
           }}
           refreshControl={
@@ -445,7 +451,10 @@ export default function HomeScreen() {
             <View className="p-4 gap-3.5">
               {/* Top Row: Label + Tappable Status/Overdue Pill */}
               <View className="flex-row items-center justify-between gap-2">
-                <Text className="text-mint/85 text-xs font-semibold">
+                <Text
+                  numberOfLines={1}
+                  className="flex-1 min-w-0 text-mint/85 text-xs font-semibold"
+                >
                   Outstanding Balance
                 </Text>
 
@@ -455,7 +464,7 @@ export default function HomeScreen() {
                     hitSlop={6}
                     accessibilityRole="button"
                     accessibilityLabel={`Filter ${overdueLoansCount} overdue loans`}
-                    className="px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 flex-row items-center gap-1.5 active:opacity-80"
+                    className="px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 flex-row items-center gap-1.5 active:opacity-80 shrink-0"
                   >
                     <View className="w-1.5 h-1.5 rounded-full bg-amber-400" />
                     <Text
@@ -471,7 +480,7 @@ export default function HomeScreen() {
                     />
                   </Pressable>
                 ) : (
-                  <View className="px-2.5 py-1 rounded-full bg-white/10 border border-white/15 flex-row items-center gap-1.5">
+                  <View className="px-2.5 py-1 rounded-full bg-white/10 border border-white/15 flex-row items-center gap-1.5 shrink-0">
                     <View className="w-1.5 h-1.5 rounded-full bg-frog" />
                     <Text
                       style={{ fontVariant: ["tabular-nums"] }}
@@ -486,7 +495,7 @@ export default function HomeScreen() {
 
               {/* Middle Row: Balance Figure + Compact Mascot */}
               <View className="flex-row items-center justify-between gap-2">
-                <View className="flex-1">
+                <View className="flex-1 min-w-0">
                   <RollingNumber
                     value={totalOutstandingMinor}
                     className="text-white text-3xl font-black tracking-tight"
@@ -498,12 +507,14 @@ export default function HomeScreen() {
                     </Text>
                   )}
                 </View>
-                <Frog mood="happy" size={56} />
+                <View className="shrink-0">
+                  <Frog mood="happy" size={56} />
+                </View>
               </View>
 
               {/* Bottom Strip: Total Lent vs Total Collected */}
               <View className="flex-row pt-3 border-t border-white/15">
-                <View className="flex-1">
+                <View className="flex-1 min-w-0">
                   <Text className="text-mint/80 text-[11px] font-semibold mb-0.5">
                     Total Lent
                   </Text>
@@ -513,7 +524,7 @@ export default function HomeScreen() {
                   />
                 </View>
                 <View className="w-px bg-white/15 mx-3" />
-                <View className="flex-1">
+                <View className="flex-1 min-w-0">
                   <Text className="text-mint/80 text-[11px] font-semibold mb-0.5">
                     Total Collected
                   </Text>
@@ -530,7 +541,7 @@ export default function HomeScreen() {
           <View className="flex-row gap-2.5">
             <Pressable
               style={styles.cardShadow}
-              className="flex-1 min-h-[48px] flex-row items-center justify-center gap-2 py-3 rounded-xl bg-bai active:opacity-90"
+              className="flex-1 min-h-[48px] flex-row items-center justify-center gap-2 py-3 px-3 rounded-xl bg-bai active:opacity-90"
               onPress={() => {
                 if (borrowers.length === 0) {
                   setEditingBorrower(null);
@@ -547,14 +558,19 @@ export default function HomeScreen() {
                 size={18}
                 color={Colors.light.card}
               />
-              <Text className="text-white font-extrabold text-sm">
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
+                className="shrink text-white font-extrabold text-sm"
+              >
                 New Loan
               </Text>
             </Pressable>
 
             <Pressable
               style={[styles.cardShadow, { borderColor: "#95CCA7" }]}
-              className="flex-1 min-h-[48px] flex-row items-center justify-center gap-2 py-3 rounded-xl bg-white border active:bg-slate-50"
+              className="flex-1 min-h-[48px] flex-row items-center justify-center gap-2 py-3 px-3 rounded-xl bg-white border active:bg-slate-50"
               onPress={() => {
                 setEditingBorrower(null);
                 setIsBorrowerModalVisible(true);
@@ -567,7 +583,12 @@ export default function HomeScreen() {
                 size={17}
                 color={Colors.light.primaryDark}
               />
-              <Text className="text-forest-900 font-extrabold text-sm">
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
+                className="shrink text-forest-900 font-extrabold text-sm"
+              >
                 New Borrower
               </Text>
             </Pressable>
@@ -575,8 +596,8 @@ export default function HomeScreen() {
 
           {/* Collection Schedule ("Kobra Schedule") */}
           <View className="gap-2.5">
-            <View className="flex-row justify-between items-center">
-              <View>
+            <View className="flex-row justify-between items-center gap-2">
+              <View className="flex-1 min-w-0">
                 <Text className="text-lg font-black text-forest-900">
                   Kobra Schedule
                 </Text>
@@ -589,9 +610,12 @@ export default function HomeScreen() {
                 <Pressable
                   onPress={() => setScheduleFilter("all")}
                   hitSlop={8}
-                  className="py-1 px-2.5 rounded-full bg-white border border-border active:opacity-75"
+                  className="py-1 px-2.5 rounded-full bg-white border border-border active:opacity-75 shrink-0"
                 >
-                  <Text className="text-[11px] font-bold text-forest-900">
+                  <Text
+                    numberOfLines={1}
+                    className="text-[11px] font-bold text-forest-900"
+                  >
                     Show All
                   </Text>
                 </Pressable>
@@ -906,19 +930,24 @@ export default function HomeScreen() {
                               style={{ width: `${percentPaid}%` }}
                             />
                           </View>
-                          <View className="flex-row justify-between items-center">
-                            <Text
-                              style={{
-                                fontVariant: ["tabular-nums"],
-                                color: bandMuted,
-                              }}
-                              className="text-xs font-medium"
-                            >
-                              Paid{" "}
-                              <Text className="font-bold text-ink">
+                          <View className="flex-row justify-between items-center gap-2">
+                            <View className="flex-1 min-w-0 flex-row items-baseline gap-1">
+                              <Text
+                                style={{ color: bandMuted }}
+                                className="text-xs font-medium shrink-0"
+                              >
+                                Paid
+                              </Text>
+                              <Text
+                                numberOfLines={1}
+                                adjustsFontSizeToFit
+                                minimumFontScale={0.8}
+                                style={{ fontVariant: ["tabular-nums"] }}
+                                className="flex-1 min-w-0 text-xs font-bold text-ink"
+                              >
                                 {formatPHP(item.balance.totalPaidMinor)}
                               </Text>
-                            </Text>
+                            </View>
                             <Text
                               style={{
                                 fontVariant: ["tabular-nums"],
@@ -927,7 +956,7 @@ export default function HomeScreen() {
                                     ? Colors.light.warning
                                     : Colors.light.primary,
                               }}
-                              className="text-xs font-extrabold"
+                              className="text-xs font-extrabold shrink-0"
                             >
                               {percentPaid}% paid
                             </Text>
@@ -964,8 +993,8 @@ export default function HomeScreen() {
 
           {/* Recent Activity Section */}
           <View className="gap-2.5">
-            <View className="flex-row justify-between items-center">
-              <View>
+            <View className="flex-row justify-between items-center gap-2">
+              <View className="flex-1 min-w-0">
                 <Text className="text-lg font-black text-forest-900">
                   Recent Activity
                 </Text>
@@ -976,9 +1005,12 @@ export default function HomeScreen() {
               <Pressable
                 onPress={() => router.push("/activity")}
                 hitSlop={8}
-                className="py-1.5 px-3 rounded-full bg-white border border-border active:opacity-80"
+                className="py-1.5 px-3 rounded-full bg-white border border-border active:opacity-80 shrink-0"
               >
-                <Text className="text-xs font-extrabold text-forest-900">
+                <Text
+                  numberOfLines={1}
+                  className="text-xs font-extrabold text-forest-900"
+                >
                   View All →
                 </Text>
               </Pressable>
@@ -1322,7 +1354,8 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   filterChip: {
-    height: 38,
+    minHeight: 38,
+    paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 12,
     borderWidth: 1,

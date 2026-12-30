@@ -3,12 +3,13 @@ import {
   View,
   Text,
   FlatList,
+  ScrollView,
   Pressable,
   Modal,
   RefreshControl,
   StyleSheet,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSQLiteContext } from "expo-sqlite";
 import { Ionicons } from "@expo/vector-icons";
 import { borrowerHelper } from "@/db-helpers/borrowers";
@@ -43,6 +44,7 @@ interface ActivityItem {
 }
 
 export default function ActivityScreen() {
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const router = useRouter();
   const db = useSQLiteContext();
@@ -157,11 +159,19 @@ export default function ActivityScreen() {
       const parsed = JSON.parse(payment.allocation_json);
       return (
         <View className="pt-3 border-t border-slate-200/80 flex-row">
-          <View className="flex-1">
-            <Text className="text-[10px] font-bold text-slate uppercase tracking-wider">
+          <View className="flex-1 min-w-0">
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+              className="text-[10px] font-bold text-slate uppercase tracking-wider"
+            >
               Applied to Principal
             </Text>
             <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.78}
               style={{ fontVariant: ["tabular-nums"] }}
               className="text-sm font-extrabold text-ink mt-0.5"
             >
@@ -169,11 +179,19 @@ export default function ActivityScreen() {
             </Text>
           </View>
           <View className="w-px bg-slate-200 mx-3" />
-          <View className="flex-1 items-end">
-            <Text className="text-[10px] font-bold text-slate uppercase tracking-wider">
+          <View className="flex-1 min-w-0 items-end">
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+              className="text-[10px] font-bold text-slate uppercase tracking-wider"
+            >
               Applied to Interest
             </Text>
             <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.78}
               style={{ fontVariant: ["tabular-nums"] }}
               className="text-sm font-extrabold text-amber-700 mt-0.5"
             >
@@ -259,19 +277,22 @@ export default function ActivityScreen() {
                 </View>
 
                 <View className="flex-row items-center pt-3.5 border-t border-white/15">
-                  <View className="flex-1">
+                  <View className="flex-1 min-w-0">
                     <Text className="text-mint/80 text-xs font-semibold">
                       Total Collected
                     </Text>
                     <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.72}
                       style={{ fontVariant: ["tabular-nums"] }}
                       className="text-emerald-400 text-xl font-black mt-0.5"
                     >
                       {formatPHP(totalCollectedMinor)}
                     </Text>
                   </View>
-                  <View className="w-px h-8 bg-white/15 mx-4" />
-                  <View>
+                  <View className="w-px h-8 bg-white/15 mx-2.5" />
+                  <View className="shrink-0">
                     <Text className="text-mint/80 text-xs font-semibold">
                       Payments
                     </Text>
@@ -282,8 +303,8 @@ export default function ActivityScreen() {
                       {paymentsCount}
                     </Text>
                   </View>
-                  <View className="w-px h-8 bg-white/15 mx-4" />
-                  <View>
+                  <View className="w-px h-8 bg-white/15 mx-2.5" />
+                  <View className="shrink-0">
                     <Text className="text-mint/80 text-xs font-semibold">
                       Loans
                     </Text>
@@ -298,7 +319,11 @@ export default function ActivityScreen() {
               </View>
 
               {/* Filter Chips */}
-              <View className="flex-row gap-2">
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 8 }}
+              >
                 {(
                   [
                     { key: "all", label: `All (${activities.length})` },
@@ -314,7 +339,7 @@ export default function ActivityScreen() {
                       style={{
                         minHeight: 40,
                         paddingVertical: 9,
-                        paddingHorizontal: 16,
+                        paddingHorizontal: 14,
                         borderRadius: 12,
                         borderWidth: 1,
                         justifyContent: "center",
@@ -327,6 +352,7 @@ export default function ActivityScreen() {
                       }}
                     >
                       <Text
+                        numberOfLines={1}
                         style={{
                           fontSize: 12,
                           fontWeight: "800",
@@ -340,7 +366,7 @@ export default function ActivityScreen() {
                     </Pressable>
                   );
                 })}
-              </View>
+              </ScrollView>
             </View>
           }
           refreshControl={
@@ -357,7 +383,7 @@ export default function ActivityScreen() {
           contentContainerStyle={{
             paddingHorizontal: 16,
             paddingTop: 4,
-            paddingBottom: 100,
+            paddingBottom: Math.max(insets.bottom, 12) + 108,
             gap: 10,
           }}
           ListEmptyComponent={
@@ -397,7 +423,7 @@ export default function ActivityScreen() {
                   />
                 </View>
 
-                <View className="flex-1 overflow-hidden">
+                <View className="flex-1 min-w-0 overflow-hidden">
                   <Text
                     numberOfLines={1}
                     className="text-base font-extrabold text-ink"
@@ -415,8 +441,11 @@ export default function ActivityScreen() {
                   </Text>
                 </View>
 
-                <View className="items-end shrink-0">
+                <View className="items-end shrink-0 max-w-[44%]">
                   <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.78}
                     style={{ fontVariant: ["tabular-nums"] }}
                     className={`text-base font-black ${
                       isLoan ? "text-ink" : "text-emerald-700"
@@ -455,7 +484,8 @@ export default function ActivityScreen() {
             onPress={() => setSelectedActivity(null)}
           >
             <Pressable
-              className="bg-white rounded-t-3xl pt-3 px-5 pb-8 border-t border-border relative overflow-hidden"
+              style={{ paddingBottom: Math.max(insets.bottom, 20) + 12 }}
+              className="bg-white rounded-t-3xl pt-3 px-5 border-t border-border relative overflow-hidden"
               onPress={() => {}}
             >
               {/* Drag Handle */}
@@ -525,56 +555,69 @@ export default function ActivityScreen() {
                       borderColor: "#D5ECDD",
                     }}
                   >
-                    <View className="flex-row items-start justify-between gap-2">
-                      <View className="flex-1 min-w-0">
+                    <View className="gap-1.5">
+                      <View className="flex-row items-center justify-between gap-2">
                         <Text
-                          className="text-[11px] font-bold uppercase tracking-wider"
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.82}
+                          className="flex-1 min-w-0 text-[11px] font-bold uppercase tracking-wider"
                           style={{ color: "#4A6157" }}
                         >
                           {selectedActivity.type === "payment"
                             ? "Amount Received"
                             : "Principal Released"}
                         </Text>
-                        <Text
-                          style={{ fontVariant: ["tabular-nums"] }}
-                          className={`text-3xl font-black tracking-tight mt-0.5 ${
-                            selectedActivity.type === "payment"
-                              ? "text-emerald-700"
-                              : "text-forest-900"
-                          }`}
-                        >
-                          {selectedActivity.type === "payment" ? "+" : "-"}
-                          {formatPHP(selectedActivity.amountMinor)}
-                        </Text>
+
+                        {/* Sync or Interest Badge */}
+                        {selectedActivity.type === "payment" ? (
+                          <View className="px-2.5 py-1 rounded-full bg-white border border-border flex-row items-center gap-1 shrink max-w-[52%]">
+                            <Ionicons
+                              name={
+                                selectedActivity.rawPayment?.sync_status ===
+                                "synced"
+                                  ? "cloud-done-outline"
+                                  : "phone-portrait-outline"
+                              }
+                              size={12}
+                              color={Colors.light.primaryDark}
+                            />
+                            <Text
+                              numberOfLines={1}
+                              className="shrink text-[10px] font-extrabold text-forest-900"
+                            >
+                              {selectedActivity.rawPayment?.sync_status ===
+                              "synced"
+                                ? "Synced"
+                                : "Saved on device"}
+                            </Text>
+                          </View>
+                        ) : selectedActivity.rawLoan ? (
+                          <View className="px-2.5 py-1 rounded-full bg-white border border-border shrink max-w-[52%]">
+                            <Text
+                              numberOfLines={1}
+                              className="text-[10px] font-extrabold text-forest-900"
+                            >
+                              {formatInterestBadge(selectedActivity.rawLoan)}
+                            </Text>
+                          </View>
+                        ) : null}
                       </View>
 
-                      {/* Sync or Interest Badge */}
-                      {selectedActivity.type === "payment" ? (
-                        <View className="px-2.5 py-1 rounded-full bg-white border border-border flex-row items-center gap-1 shrink-0">
-                          <Ionicons
-                            name={
-                              selectedActivity.rawPayment?.sync_status ===
-                              "synced"
-                                ? "cloud-done-outline"
-                                : "phone-portrait-outline"
-                            }
-                            size={12}
-                            color={Colors.light.primaryDark}
-                          />
-                          <Text className="text-[10px] font-extrabold text-forest-900">
-                            {selectedActivity.rawPayment?.sync_status ===
-                            "synced"
-                              ? "Synced"
-                              : "Saved on device"}
-                          </Text>
-                        </View>
-                      ) : selectedActivity.rawLoan ? (
-                        <View className="px-2.5 py-1 rounded-full bg-white border border-border shrink-0">
-                          <Text className="text-[10px] font-extrabold text-forest-900">
-                            {formatInterestBadge(selectedActivity.rawLoan)}
-                          </Text>
-                        </View>
-                      ) : null}
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.72}
+                        style={{ fontVariant: ["tabular-nums"] }}
+                        className={`text-3xl font-black tracking-tight ${
+                          selectedActivity.type === "payment"
+                            ? "text-emerald-700"
+                            : "text-forest-900"
+                        }`}
+                      >
+                        {selectedActivity.type === "payment" ? "+" : "-"}
+                        {formatPHP(selectedActivity.amountMinor)}
+                      </Text>
                     </View>
 
                     {/* Payment Allocation Breakdown OR Loan Due Date Breakdown */}
@@ -585,14 +628,18 @@ export default function ActivityScreen() {
                         className="pt-3 border-t flex-row"
                         style={{ borderTopColor: "#D5ECDD" }}
                       >
-                        <View className="flex-1">
+                        <View className="flex-1 min-w-0">
                           <Text
+                            numberOfLines={1}
                             className="text-[10px] font-bold uppercase tracking-wider"
                             style={{ color: "#4A6157" }}
                           >
                             Interest / Fee
                           </Text>
                           <Text
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.78}
                             style={{ fontVariant: ["tabular-nums"] }}
                             className="text-sm font-extrabold text-amber-700 mt-0.5"
                           >
@@ -605,14 +652,20 @@ export default function ActivityScreen() {
                           className="w-px mx-3"
                           style={{ backgroundColor: "#D5ECDD" }}
                         />
-                        <View className="flex-1 items-end">
+                        <View className="flex-1 min-w-0 items-end">
                           <Text
+                            numberOfLines={1}
                             className="text-[10px] font-bold uppercase tracking-wider"
                             style={{ color: "#4A6157" }}
                           >
                             Due Date
                           </Text>
-                          <Text className="text-sm font-extrabold text-ink mt-0.5">
+                          <Text
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.8}
+                            className="text-sm font-extrabold text-ink mt-0.5"
+                          >
                             {formatReadableDate(
                               selectedActivity.rawLoan.due_date,
                             )}
@@ -661,9 +714,14 @@ export default function ActivityScreen() {
                           setSelectedBorrowerForDetail(borrower);
                           setIsDetailModalVisible(true);
                         }}
-                        className="flex-1 min-h-[48px] py-3 rounded-xl bg-forest-900 flex-row items-center justify-center gap-1.5 active:opacity-85"
+                        className="flex-1 min-h-[48px] py-3 px-3 rounded-xl bg-forest-900 flex-row items-center justify-center gap-1.5 active:opacity-85"
                       >
-                        <Text className="text-sm font-extrabold text-white">
+                        <Text
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.85}
+                          className="shrink text-sm font-extrabold text-white"
+                        >
                           View Full Loan
                         </Text>
                         <Ionicons

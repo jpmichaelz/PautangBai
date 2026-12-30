@@ -1,41 +1,80 @@
 import { useEffect, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import Animated, { FadeInUp, FadeOutUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { useIsOnline } from "@/hooks/use-network-state";
+import * as Network from "expo-network";
+import { isNetworkStateOnline } from "@/hooks/use-network-state";
 
 type BannerState = "hidden" | "offline" | "back-online";
 
+const OFFLINE_TOAST_DURATION_MS = 3500;
+const ONLINE_TOAST_DURATION_MS = 3000;
+
 export function NetworkNotifications() {
-  const isOnline = useIsOnline();
   const insets = useSafeAreaInsets();
   const prevOnline = useRef<boolean | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [banner, setBanner] = useState<BannerState>("hidden");
 
+  const clearDismissTimer = () => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  const dismiss = () => {
+    clearDismissTimer();
+    setBanner("hidden");
+  };
+
   useEffect(() => {
-    if (prevOnline.current === null) {
-      prevOnline.current = isOnline;
-      if (!isOnline) {
-        setBanner("offline");
+    let active = true;
+
+    const scheduleDismiss = (durationMs: number) => {
+      clearDismissTimer();
+      timerRef.current = setTimeout(() => {
+        timerRef.current = null;
+        setBanner("hidden");
+      }, durationMs);
+    };
+
+    const handleNetworkState = (state: Network.NetworkState) => {
+      if (!active || state.isConnected === undefined) return;
+
+      const online = isNetworkStateOnline(state);
+
+      if (prevOnline.current === null) {
+        prevOnline.current = online;
+        if (!online) {
+          setBanner("offline");
+          scheduleDismiss(OFFLINE_TOAST_DURATION_MS);
+        }
+        return;
       }
-      return;
-    }
 
-    if (prevOnline.current === isOnline) return;
-    prevOnline.current = isOnline;
+      if (prevOnline.current === online) return;
+      prevOnline.current = online;
 
-    if (!isOnline) {
-      setBanner("offline");
-      return;
-    }
+      if (!online) {
+        setBanner("offline");
+        scheduleDismiss(OFFLINE_TOAST_DURATION_MS);
+      } else {
+        setBanner("back-online");
+        scheduleDismiss(ONLINE_TOAST_DURATION_MS);
+      }
+    };
 
-    setBanner("back-online");
-    const timer = setTimeout(() => {
-      setBanner("hidden");
-    }, 3000);
-    return () => clearTimeout(timer);
-  }, [isOnline]);
+    Network.getNetworkStateAsync().then(handleNetworkState).catch(() => {});
+    const sub = Network.addNetworkStateListener(handleNetworkState);
+
+    return () => {
+      active = false;
+      sub.remove();
+      clearDismissTimer();
+    };
+  }, []);
 
   if (banner === "hidden") return null;
 
@@ -45,12 +84,21 @@ export function NetworkNotifications() {
     <Animated.View
       entering={FadeInUp.duration(220)}
       exiting={FadeOutUp.duration(180)}
-      pointerEvents="none"
+      pointerEvents="box-none"
       style={{ top: insets.top + 8 }}
       className="absolute left-4 right-4 z-50 items-center"
     >
-      <View
-        className={`w-full max-w-md flex-row items-center gap-3 px-4 py-3 rounded-2xl border shadow-md ${
+      <Pressable
+        onPress={dismiss}
+        accessibilityRole="alert"
+        accessibilityLiveRegion="polite"
+        accessibilityLabel={
+          isOfflineBanner
+            ? "No Internet Connection. Changes are saved locally and will sync later."
+            : "Back Online. Connection restored. Ready to sync."
+        }
+        accessibilityHint="Tap to dismiss"
+        className={`w-full max-w-md flex-row items-center gap-3 px-4 py-3 rounded-2xl border shadow-md active:opacity-90 ${
           isOfflineBanner
             ? "bg-amber-50 border-amber-200"
             : "bg-emerald-50 border-emerald-200"
@@ -86,7 +134,7 @@ export function NetworkNotifications() {
               : "Connection restored. Ready to sync."}
           </Text>
         </View>
-      </View>
+      </Pressable>
     </Animated.View>
   );
 }

@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Frog, type FrogMood } from "@/components/frog";
+import { AnimatedPressable } from "@/components/animated-pressable";
 
 export interface ConfirmModalProps {
   visible: boolean;
@@ -59,24 +60,28 @@ export function ConfirmModal({
           <Text style={styles.message}>{message}</Text>
 
           <View style={styles.actions}>
-            <Pressable
+            <AnimatedPressable
+              variant="button"
+              haptic="light"
               onPress={handleClose}
               disabled={loading}
               accessibilityRole="button"
               accessibilityLabel={cancelText}
-              style={styles.buttonSlot}
+              containerStyle={styles.buttonSlot}
             >
               <View style={styles.cancelButton}>
                 <Text style={styles.cancelText}>{cancelText}</Text>
               </View>
-            </Pressable>
+            </AnimatedPressable>
 
-            <Pressable
+            <AnimatedPressable
+              variant="button"
+              haptic="medium"
               onPress={onConfirm}
               disabled={loading}
               accessibilityRole="button"
               accessibilityLabel={confirmText}
-              style={styles.buttonSlot}
+              containerStyle={styles.buttonSlot}
             >
               <View
                 style={[styles.confirmButton, loading && styles.buttonDisabled]}
@@ -92,7 +97,7 @@ export function ConfirmModal({
                   </>
                 )}
               </View>
-            </Pressable>
+            </AnimatedPressable>
           </View>
         </Pressable>
       </Pressable>

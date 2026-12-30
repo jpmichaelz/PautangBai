@@ -200,10 +200,13 @@ export function MonthlyBarChart({ data }: MonthlyBarChartProps) {
       <View className="flex-row p-1 rounded-2xl bg-slate-100">
         <Pressable
           onPress={() => handleMetricChange("profit")}
-          className="flex-1 py-2 rounded-xl items-center justify-center"
+          className="flex-1 py-2 px-2 rounded-xl items-center justify-center"
           style={isProfit ? ACTIVE_PILL_STYLE : undefined}
         >
           <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
             className={`text-xs font-extrabold ${
               isProfit ? "text-emerald-700" : "text-slate"
             }`}
@@ -214,10 +217,13 @@ export function MonthlyBarChart({ data }: MonthlyBarChartProps) {
 
         <Pressable
           onPress={() => handleMetricChange("lent")}
-          className="flex-1 py-2 rounded-xl items-center justify-center"
+          className="flex-1 py-2 px-2 rounded-xl items-center justify-center"
           style={!isProfit ? ACTIVE_PILL_STYLE : undefined}
         >
           <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
             className={`text-xs font-extrabold ${
               !isProfit ? "text-amber-700" : "text-slate"
             }`}
@@ -228,9 +234,12 @@ export function MonthlyBarChart({ data }: MonthlyBarChartProps) {
       </View>
 
       {/* Headline Value */}
-      <View className="flex-row items-baseline justify-between">
-        <View>
-          <Text className="text-[11px] font-bold text-slate uppercase tracking-wider">
+      <View className="flex-row items-baseline justify-between gap-2">
+        <View className="flex-1 min-w-0">
+          <Text
+            numberOfLines={1}
+            className="text-[11px] font-bold text-slate uppercase tracking-wider"
+          >
             {selectedPoint
               ? `${selectedPoint.label} (${selectedPoint.monthKey})`
               : `${data.length}-Month Total`}
@@ -248,12 +257,12 @@ export function MonthlyBarChart({ data }: MonthlyBarChartProps) {
         {selectedPoint ? (
           <Pressable
             onPress={() => setSelectedIndex(null)}
-            className="px-2.5 py-1 rounded-full bg-slate-100 active:opacity-75"
+            className="px-2.5 py-1 rounded-full bg-slate-100 active:opacity-75 shrink-0"
           >
             <Text className="text-[11px] font-bold text-slate">Show total</Text>
           </Pressable>
         ) : (
-          <Text className="text-[11px] font-semibold text-slate-400">
+          <Text className="text-[11px] font-semibold text-slate-400 shrink-0">
             Peak: {formatCompactPHP(maxMinor)}
           </Text>
         )}

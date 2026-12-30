@@ -12,7 +12,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSQLiteContext } from "expo-sqlite";
 import { Ionicons } from "@expo/vector-icons";
 import { borrowerHelper } from "@/db-helpers/borrowers";
@@ -42,6 +42,7 @@ type InterestTypePref =
 type TermDaysPref = "none" | "15" | "30" | "60";
 
 export default function SettingsScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const db = useSQLiteContext();
   const { user, isLoggedIn, isGuest, logout } = useAuth();
@@ -251,8 +252,8 @@ export default function SettingsScreen() {
 
       <SafeAreaView className="flex-1" edges={["top"]}>
         {/* Top App Header */}
-        <View className="flex-row justify-between items-center px-4 pt-3 pb-2">
-          <View className="flex-row items-center gap-2">
+        <View className="flex-row justify-between items-center gap-2 px-4 pt-3 pb-2">
+          <View className="flex-row items-center gap-2 shrink-0">
             <Pressable
               onPress={() => {
                 if (router.canGoBack()) {
@@ -267,14 +268,19 @@ export default function SettingsScreen() {
             >
               <Ionicons name="arrow-back" size={20} color="#173D35" />
             </Pressable>
-            <PautangBaiLogo width={125} height={38} />
+            <PautangBaiLogo width={112} height={34} />
           </View>
 
           {/* Offline Chip Badge */}
-          <View className="flex-row items-center px-2.5 py-1 rounded-full bg-emerald-100/90 border border-emerald-300 gap-1.5 shadow-xs">
-            <View className="w-2 h-2 rounded-full bg-emerald-600" />
-            <Text className="text-[11px] font-extrabold text-emerald-900 tracking-tight">
-              100% Offline · SQLite
+          <View className="flex-row items-center px-2.5 py-1 rounded-full bg-emerald-100/90 border border-emerald-300 gap-1.5 shadow-xs shrink min-w-0">
+            <View className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" />
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+              className="shrink text-[11px] font-extrabold text-emerald-900 tracking-tight"
+            >
+              Offline · SQLite
             </Text>
           </View>
         </View>
@@ -288,7 +294,7 @@ export default function SettingsScreen() {
             contentContainerStyle={{
               paddingHorizontal: 16,
               paddingTop: 8,
-              paddingBottom: 110,
+              paddingBottom: Math.max(insets.bottom, 16) + 24,
             }}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
@@ -297,15 +303,20 @@ export default function SettingsScreen() {
           >
             {/* Main Hero Card */}
             <View className="rounded-3xl p-5 bg-forest-900 shadow-md mb-4">
-              <View className="flex-row items-center justify-between mb-2">
-                <View className="flex-row items-center px-2.5 py-0.5 rounded-full bg-white/10 self-start">
-                  <Text className="text-mint text-[10px] font-black tracking-widest uppercase">
-                    APP PREFERENCES & DATA VAULT
+              <View className="flex-row items-center justify-between gap-2 mb-2">
+                <View className="flex-row items-center px-2.5 py-0.5 rounded-full bg-white/10 shrink min-w-0">
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                    className="shrink text-mint text-[10px] font-black tracking-wider uppercase"
+                  >
+                    APP PREFERENCES &amp; DATA VAULT
                   </Text>
                 </View>
 
                 {saveIndicator && (
-                  <View className="flex-row items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20">
+                  <View className="flex-row items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 shrink-0">
                     <Ionicons
                       name="checkmark-circle"
                       size={12}
@@ -442,14 +453,14 @@ export default function SettingsScreen() {
                         </Pressable>
                       );
                     })}
-                    <View className="w-20 px-2.5 py-1.5 rounded-xl border border-border bg-slate-50 flex-row items-center">
+                    <View className="min-w-[76px] px-2.5 py-1.5 rounded-xl border border-border bg-slate-50 flex-row items-center">
                       <TextInput
                         value={defaultRate}
                         onChangeText={handleUpdateRate}
                         keyboardType="numeric"
                         maxLength={4}
                         className="flex-1 text-xs font-bold text-ink p-0 text-center"
-                        placeholder="Custom"
+                        placeholder="--"
                       />
                       <Text className="text-xs font-bold text-slate ml-0.5">
                         %
@@ -469,7 +480,7 @@ export default function SettingsScreen() {
                     { id: "15", label: "15 Days" },
                     { id: "30", label: "30 Days" },
                     { id: "60", label: "60 Days" },
-                    { id: "none", label: "No Due Date" },
+                    { id: "none", label: "No Due" },
                   ].map((term) => {
                     const isSelected = defaultDueDays === term.id;
                     return (
@@ -478,13 +489,16 @@ export default function SettingsScreen() {
                         onPress={() =>
                           handleUpdateDueDays(term.id as TermDaysPref)
                         }
-                        className={`flex-1 py-2 rounded-xl border items-center justify-center ${
+                        className={`flex-1 py-2 px-1.5 rounded-xl border items-center justify-center ${
                           isSelected
                             ? "bg-forest-900 border-forest-900"
                             : "bg-slate-50 border-border"
                         }`}
                       >
                         <Text
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.75}
                           className={`text-[11px] font-bold ${
                             isSelected ? "text-white" : "text-forest-900"
                           }`}
@@ -674,50 +688,67 @@ export default function SettingsScreen() {
             </View>
 
             <View className="rounded-3xl bg-white border border-forest-900/10 p-4 shadow-xs mb-4">
-              <View className="flex-row items-center justify-between pb-3 border-b border-border/60">
-                <View className="flex-row items-center gap-2.5">
-                  <View className="w-8 h-8 rounded-xl bg-forest-900/10 items-center justify-center">
+              <View className="flex-row items-center justify-between gap-3 pb-3 border-b border-border/60">
+                <View className="flex-row items-center gap-2.5 flex-1 min-w-0">
+                  <View className="w-8 h-8 rounded-xl bg-forest-900/10 items-center justify-center shrink-0">
                     <Ionicons name="server-outline" size={17} color="#173D35" />
                   </View>
-                  <Text className="text-xs font-bold text-ink">
+                  <Text
+                    numberOfLines={1}
+                    className="flex-1 text-xs font-bold text-ink"
+                  >
                     Database Engine
                   </Text>
                 </View>
-                <View className="px-2.5 py-0.5 rounded-full bg-emerald-100 border border-emerald-200">
+                <View className="px-2.5 py-0.5 rounded-full bg-emerald-100 border border-emerald-200 shrink-0">
                   <Text className="text-[10px] font-extrabold text-emerald-800">
                     SQLite (WAL Mode)
                   </Text>
                 </View>
               </View>
 
-              <View className="flex-row items-center justify-between py-3 border-b border-border/60">
-                <View className="flex-row items-center gap-2.5">
-                  <View className="w-8 h-8 rounded-xl bg-forest-900/10 items-center justify-center">
+              <View className="flex-row items-center justify-between gap-3 py-3 border-b border-border/60">
+                <View className="flex-row items-center gap-2.5 flex-1 min-w-0">
+                  <View className="w-8 h-8 rounded-xl bg-forest-900/10 items-center justify-center shrink-0">
                     <Ionicons name="cash-outline" size={17} color="#173D35" />
                   </View>
-                  <Text className="text-xs font-bold text-ink">
+                  <Text
+                    numberOfLines={1}
+                    className="flex-1 text-xs font-bold text-ink"
+                  >
                     Currency Format
                   </Text>
                 </View>
-                <Text className="text-xs font-extrabold text-forest-900">
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.82}
+                  className="text-xs font-extrabold text-forest-900 shrink max-w-[55%] text-right"
+                >
                   Philippine Peso (₱ PHP)
                 </Text>
               </View>
 
-              <View className="flex-row items-center justify-between pt-3">
-                <View className="flex-row items-center gap-2.5">
-                  <View className="w-8 h-8 rounded-xl bg-forest-900/10 items-center justify-center">
+              <View className="flex-row items-center justify-between gap-3 pt-3">
+                <View className="flex-row items-center gap-2.5 flex-1 min-w-0">
+                  <View className="w-8 h-8 rounded-xl bg-forest-900/10 items-center justify-center shrink-0">
                     <Ionicons
                       name="information-circle-outline"
                       size={17}
                       color="#173D35"
                     />
                   </View>
-                  <Text className="text-xs font-bold text-ink">
+                  <Text
+                    numberOfLines={1}
+                    className="flex-1 text-xs font-bold text-ink"
+                  >
                     Build Version
                   </Text>
                 </View>
-                <Text className="text-xs font-bold text-slate">
+                <Text
+                  numberOfLines={1}
+                  className="text-xs font-bold text-slate shrink-0"
+                >
                   v1.1.0 (Build 6)
                 </Text>
               </View>
@@ -832,7 +863,10 @@ export default function SettingsScreen() {
           behavior="padding"
           className="flex-1 justify-end bg-black/60"
         >
-          <View className="bg-white rounded-t-3xl p-5 max-h-[85%] border-t border-border">
+          <View
+            style={{ paddingBottom: Math.max(insets.bottom, 20) + 12 }}
+            className="bg-white rounded-t-3xl px-5 pt-5 max-h-[85%] border-t border-border"
+          >
             <View className="flex-row items-center justify-between pb-3 border-b border-border">
               <View className="flex-row items-center gap-2">
                 <View className="w-8 h-8 rounded-xl bg-purple-500/10 items-center justify-center">
@@ -891,15 +925,17 @@ export default function SettingsScreen() {
                   setRestoreJsonInput("");
                   setIsRestoreModalVisible(false);
                 }}
-                className="flex-1 min-h-[46px] rounded-2xl border border-border bg-slate-100 items-center justify-center"
+                className="flex-1 min-h-[46px] px-3 rounded-2xl border border-border bg-slate-100 items-center justify-center"
               >
-                <Text className="text-xs font-bold text-slate">Cancel</Text>
+                <Text numberOfLines={1} className="text-xs font-bold text-slate">
+                  Cancel
+                </Text>
               </Pressable>
 
               <Pressable
                 onPress={handleRestoreBackup}
                 disabled={isRestoring || !restoreJsonInput.trim()}
-                className={`flex-1 min-h-[46px] rounded-2xl bg-purple-700 items-center justify-center flex-row gap-2 active:bg-purple-800 ${
+                className={`flex-[1.35] min-h-[46px] px-3 rounded-2xl bg-purple-700 items-center justify-center flex-row gap-1.5 active:bg-purple-800 ${
                   isRestoring || !restoreJsonInput.trim() ? "opacity-60" : ""
                 }`}
               >
@@ -907,9 +943,14 @@ export default function SettingsScreen() {
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
                   <>
-                    <Ionicons name="checkmark-done" size={17} color="#FFFFFF" />
-                    <Text className="text-xs font-black text-white uppercase tracking-wider">
-                      Validate & Restore
+                    <Ionicons name="checkmark-done" size={16} color="#FFFFFF" />
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
+                      className="shrink text-xs font-black text-white uppercase tracking-wide"
+                    >
+                      Validate &amp; Restore
                     </Text>
                   </>
                 )}
