@@ -124,6 +124,13 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       loadAllData();
+      return () => {
+        setIsNotifModalVisible(false);
+        setIsDetailModalVisible(false);
+        setIsPayModalVisible(false);
+        setIsLoanModalVisible(false);
+        setIsBorrowerModalVisible(false);
+      };
     }, [loadAllData]),
   );
 

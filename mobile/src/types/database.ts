@@ -98,3 +98,30 @@ export interface SyncState {
   value: string | null;
   updated_at: string;
 }
+
+export type LocalNotificationType =
+  | 'upcoming_3d'
+  | 'upcoming_1d'
+  | 'due_today'
+  | 'overdue_1d'
+  | 'overdue_3d'
+  | 'overdue_7d'
+  | 'overdue_followup';
+
+export type LocalNotificationStatus = 'scheduled' | 'cancelled' | 'tapped';
+
+export interface LocalNotificationRecord {
+  id: string;
+  loan_id: string;
+  notification_type: LocalNotificationType;
+  channel_id: string;
+  group_key: string;
+  expo_notification_id: string;
+  title: string;
+  body: string;
+  content_hash: string;
+  scheduled_for: string;
+  status: LocalNotificationStatus;
+  created_at: string;
+  updated_at: string;
+}

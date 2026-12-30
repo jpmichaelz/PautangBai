@@ -74,7 +74,7 @@ export const paymentHelper = {
       `SELECT * FROM loans WHERE id = ? AND deleted_at IS NULL`,
       newPayment.loan_id
     );
-    if (loan && loan.status === 'active') {
+    if (loan && (loan.status === 'active' || loan.status === 'overdue')) {
       const activePayments = await db.getAllAsync<Payment>(
         `SELECT * FROM payments WHERE loan_id = ? AND deleted_at IS NULL`,
         loan.id
@@ -122,13 +122,7 @@ export const paymentHelper = {
       paymentId
     );
 
-    await outboxHelper.enqueue(db, {
-      entity_type: 'payment',
-      entity_id: paymentId,
-      operation: 'delete',
-    });
-
-    // Recalculate loan balance and restore status to 'active' if needed
+    // Recalculate loan balance and restore status to 'active' if needed before notifying listeners
     const loan = await db.getFirstAsync<Loan>(
       `SELECT * FROM loans WHERE id = ? AND deleted_at IS NULL`,
       payment.loan_id
@@ -149,6 +143,12 @@ export const paymentHelper = {
         );
       }
     }
+
+    await outboxHelper.enqueue(db, {
+      entity_type: 'payment',
+      entity_id: paymentId,
+      operation: 'delete',
+    });
 
     return { success: true, loanId: payment.loan_id };
   },

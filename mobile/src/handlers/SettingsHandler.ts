@@ -4,6 +4,10 @@ import { borrowerHelper } from "@/db-helpers/borrowers";
 import { loanHelper } from "@/db-helpers/loans";
 import { paymentHelper } from "@/db-helpers/payments";
 import { formatPHP } from "@/services/interest/calculateInterest";
+import {
+  cancelAllAppNotifications,
+  reconcileNotifications,
+} from "@/services/notifications/notificationService";
 
 export interface BackupPayload {
   borrowers: Record<string, any>[];
@@ -24,11 +28,17 @@ export type ParseBackupResult =
     };
 
 export async function exportBackupJSON(db: SQLiteDatabase): Promise<void> {
-  const [borrowers, loans, payments] = await Promise.all([
+  const [borrowers, allLoans, allPayments] = await Promise.all([
     borrowerHelper.getAll(db),
     loanHelper.getAll(db),
     paymentHelper.getAll(db),
   ]);
+
+  // Keep exported JSON referentially intact so restore succeeds under PRAGMA foreign_keys = ON
+  const borrowerIds = new Set(borrowers.map((b) => b.id));
+  const loans = allLoans.filter((l) => borrowerIds.has(l.borrower_id));
+  const loanIds = new Set(loans.map((l) => l.id));
+  const payments = allPayments.filter((p) => loanIds.has(p.loan_id));
 
   const backupData = {
     app: "PautangBai",
@@ -132,55 +142,90 @@ export async function restoreBackupData(
   db: SQLiteDatabase,
   parsed: BackupPayload,
 ): Promise<void> {
-  await db.execAsync(`
-    DELETE FROM payments;
-    DELETE FROM loans;
-    DELETE FROM borrowers;
-    DELETE FROM sync_queue;
-  `);
+  const nowIso = new Date().toISOString();
 
-  for (const b of parsed.borrowers) {
-    await db.runAsync(
-      `INSERT INTO borrowers (id, name, phone, email, address, notes, status, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      b.id,
-      b.name,
-      b.phone ?? null,
-      b.email ?? null,
-      b.address ?? null,
-      b.notes ?? null,
-      b.status ?? "active",
-      b.created_at || new Date().toISOString(),
-      b.updated_at || new Date().toISOString(),
-      b.deleted_at ?? null,
-    );
-  }
+  // Filter records for referential integrity before touching SQLite so backups from older
+  // installs (with soft-deleted parents) never fail under PRAGMA foreign_keys = ON.
+  const validBorrowers = parsed.borrowers.filter(
+    (b) => b && typeof b.id === "string" && b.id.length > 0 && typeof b.name === "string",
+  );
+  const validBorrowerIds = new Set(validBorrowers.map((b) => b.id));
 
-  for (const l of parsed.loans) {
-    await db.runAsync(
-      `INSERT INTO loans (id, borrower_id, principal_minor, currency, interest_type, fixed_charge_minor, interest_rate, interest_period, interest_start_date, loan_date, due_date, notes, status, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      l.id,
-      l.borrower_id,
-      l.principal_minor,
-      l.currency ?? "PHP",
-      l.interest_type ?? "none",
-      l.fixed_charge_minor ?? 0,
-      l.interest_rate ?? null,
-      l.interest_period ?? null,
-      l.interest_start_date ?? null,
-      l.loan_date,
-      l.due_date ?? null,
-      l.notes ?? null,
-      l.status ?? "active",
-      l.created_at || new Date().toISOString(),
-      l.updated_at || new Date().toISOString(),
-      l.deleted_at ?? null,
-    );
-  }
+  const validLoans = parsed.loans.filter(
+    (l) =>
+      l &&
+      typeof l.id === "string" &&
+      l.id.length > 0 &&
+      typeof l.borrower_id === "string" &&
+      validBorrowerIds.has(l.borrower_id) &&
+      typeof l.principal_minor === "number" &&
+      typeof l.loan_date === "string",
+  );
+  const validLoanIds = new Set(validLoans.map((l) => l.id));
 
-  if (Array.isArray(parsed.payments)) {
-    for (const p of parsed.payments) {
+  const validPayments = Array.isArray(parsed.payments)
+    ? parsed.payments.filter(
+        (p) =>
+          p &&
+          typeof p.id === "string" &&
+          p.id.length > 0 &&
+          typeof p.loan_id === "string" &&
+          validLoanIds.has(p.loan_id) &&
+          typeof p.amount_minor === "number" &&
+          typeof p.payment_date === "string",
+      )
+    : [];
+
+  await db.withTransactionAsync(async () => {
+    await db.execAsync(`
+      DELETE FROM local_notifications;
+      DELETE FROM payments;
+      DELETE FROM loans;
+      DELETE FROM borrowers;
+      DELETE FROM sync_queue;
+    `);
+
+    for (const b of validBorrowers) {
+      await db.runAsync(
+        `INSERT INTO borrowers (id, name, phone, email, address, notes, status, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        b.id,
+        b.name,
+        b.phone ?? null,
+        b.email ?? null,
+        b.address ?? null,
+        b.notes ?? null,
+        b.status ?? "active",
+        b.created_at || nowIso,
+        b.updated_at || nowIso,
+        b.deleted_at ?? null,
+      );
+    }
+
+    for (const l of validLoans) {
+      await db.runAsync(
+        `INSERT INTO loans (id, borrower_id, principal_minor, currency, interest_type, fixed_charge_minor, interest_rate, interest_period, interest_start_date, loan_date, due_date, notes, status, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        l.id,
+        l.borrower_id,
+        l.principal_minor,
+        l.currency ?? "PHP",
+        l.interest_type ?? "none",
+        l.fixed_charge_minor ?? 0,
+        l.interest_rate ?? null,
+        l.interest_period ?? null,
+        l.interest_start_date ?? null,
+        l.loan_date,
+        l.due_date ?? null,
+        l.notes ?? null,
+        l.status ?? "active",
+        l.created_at || nowIso,
+        l.updated_at || nowIso,
+        l.deleted_at ?? null,
+      );
+    }
+
+    for (const p of validPayments) {
       await db.runAsync(
         `INSERT INTO payments (id, loan_id, amount_minor, payment_date, payment_method, reference, notes, allocation_json, sync_status, created_at, updated_at, deleted_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -193,16 +238,23 @@ export async function restoreBackupData(
         p.notes ?? null,
         p.allocation_json ?? null,
         p.sync_status ?? "pending",
-        p.created_at || new Date().toISOString(),
-        p.updated_at || new Date().toISOString(),
+        p.created_at || nowIso,
+        p.updated_at || nowIso,
         p.deleted_at ?? null,
       );
     }
-  }
+  });
+
+  // Only clear & rebuild OS notifications after the SQLite transaction commits,
+  // so a failed/rolled-back restore never wipes existing reminders.
+  await cancelAllAppNotifications(db);
+  await reconcileNotifications(db);
 }
 
 export async function clearLocalDatabase(db: SQLiteDatabase): Promise<void> {
+  await cancelAllAppNotifications(db);
   await db.execAsync(`
+    DELETE FROM local_notifications;
     DELETE FROM payments;
     DELETE FROM loans;
     DELETE FROM borrowers;

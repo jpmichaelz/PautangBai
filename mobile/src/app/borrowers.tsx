@@ -70,7 +70,12 @@ export default function BorrowersScreen() {
   const navigation = useNavigation<any>();
   const router = useRouter();
   const db = useSQLiteContext();
-  const params = useLocalSearchParams<{ action?: string; t?: string }>();
+  const params = useLocalSearchParams<{
+    action?: string;
+    openLoanId?: string;
+    openBorrowerId?: string;
+    t?: string;
+  }>();
 
   const [borrowers, setBorrowers] = useState<Borrower[]>([]);
   const [loans, setLoans] = useState<Loan[]>([]);
@@ -107,6 +112,15 @@ export default function BorrowersScreen() {
   const [isDeleting, setIsDeleting] = useState(false);
 
   const lastHandledActionRef = useRef<string | null>(null);
+  const isMountedRef = useRef(true);
+  const deepLinkSeqRef = useRef(0);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (params.action !== "new_borrower") return;
@@ -128,12 +142,77 @@ export default function BorrowersScreen() {
       setBorrowers(borrowerList);
       setLoans(loanList);
       setPayments(paymentList);
+      return {
+        borrowers: borrowerList,
+        loans: loanList,
+        payments: paymentList,
+      };
     } catch (err) {
       console.error("Failed to load borrower directory data:", err);
+      return null;
     } finally {
       setIsLoading(false);
     }
   }, [db]);
+
+  // Handle notification deep-link to a specific loan or borrower detail modal
+  useEffect(() => {
+    if (!params.openLoanId && !params.openBorrowerId) return;
+    const actionKey = `open:${params.openLoanId ?? ""}:${params.openBorrowerId ?? ""}:${params.t ?? ""}`;
+    if (lastHandledActionRef.current === actionKey) return;
+    lastHandledActionRef.current = actionKey;
+
+    const targetLoanId = params.openLoanId;
+    const targetBorrowerId = params.openBorrowerId;
+    const seq = ++deepLinkSeqRef.current;
+
+    // Dismiss any active modal before opening deep-linked detail
+    setIsBorrowerModalVisible(false);
+    setIsPayModalVisible(false);
+    setIsLoanModalVisible(false);
+    setIsDetailModalVisible(false);
+    setIsBorrowerDetailVisible(false);
+    setPendingDelete(null);
+
+    void (async () => {
+      const fresh = await loadData();
+
+      // Clear params after awaiting fresh SQLite data so React does not cancel this
+      // effect mid-flight while still preventing duplicate opens on revisit.
+      if (isMountedRef.current && seq === deepLinkSeqRef.current) {
+        navigation?.setParams?.({
+          openLoanId: undefined,
+          openBorrowerId: undefined,
+          t: undefined,
+        });
+      }
+
+      if (!isMountedRef.current || seq !== deepLinkSeqRef.current || !fresh) {
+        return;
+      }
+
+      if (targetLoanId) {
+        const matchedLoan = fresh.loans.find(
+          (l) => l.id === targetLoanId && !l.deleted_at && l.status !== "cancelled",
+        );
+        if (matchedLoan) {
+          setSelectedLoanForDetail(matchedLoan);
+          setIsDetailModalVisible(true);
+          return;
+        }
+      }
+
+      if (targetBorrowerId) {
+        const matchedBorrower = fresh.borrowers.find(
+          (b) => b.id === targetBorrowerId && !b.deleted_at,
+        );
+        if (matchedBorrower) {
+          setSelectedBorrowerForDetail(matchedBorrower);
+          setIsBorrowerDetailVisible(true);
+        }
+      }
+    })();
+  }, [loadData, navigation, params.openBorrowerId, params.openLoanId, params.t]);
 
   useEffect(() => {
     loadData();

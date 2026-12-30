@@ -7,6 +7,7 @@ import {
   Modal,
   Linking,
   StyleSheet,
+  Platform,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -118,7 +119,9 @@ export function BorrowerDetailModal({
     <Modal
       visible={visible}
       animationType="slide"
-      presentationStyle="pageSheet"
+      presentationStyle={Platform.OS === "ios" ? "pageSheet" : "fullScreen"}
+      statusBarTranslucent
+      navigationBarTranslucent
       onShow={enforceImmersiveSystemBars}
       onRequestClose={onClose}
     >

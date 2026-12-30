@@ -3,6 +3,7 @@ import { SyncQueueItem } from '@/types/database';
 import { outboxHelper } from './outbox';
 import { apiClient } from '@/services/api/apiClient';
 import { tokenStorage } from '@/services/auth/tokenStorage';
+import { scheduleNotificationReconcile } from '@/services/notifications/notificationService';
 
 export const syncStateHelper = {
   async get(db: SQLiteDatabase, key: string): Promise<string | null> {
@@ -262,6 +263,10 @@ export const syncService = {
 
     if (newCursor) {
       await syncStateHelper.set(db, 'last_pull_cursor', newCursor);
+    }
+
+    if (pulledCount > 0) {
+      scheduleNotificationReconcile(db, 400);
     }
 
     return { pulled: pulledCount, errors: [] };

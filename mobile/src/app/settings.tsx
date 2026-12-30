@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   View,
   Text,
@@ -11,9 +11,13 @@ import {
   Modal,
   KeyboardAvoidingView,
   Platform,
+  Switch,
+  Linking,
+  AppState,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSQLiteContext } from "expo-sqlite";
+import Constants from "expo-constants";
 import { Ionicons } from "@expo/vector-icons";
 import { borrowerHelper } from "@/db-helpers/borrowers";
 import { loanHelper } from "@/db-helpers/loans";
@@ -24,6 +28,19 @@ import { Frog } from "@/components/frog";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { syncStateHelper } from "@/services/sync/syncService";
 import { seedSampleData } from "@/services/demo/seedSampleData";
+import { notificationDbHelper } from "@/db-helpers/notifications";
+import {
+  DEFAULT_NOTIFICATION_PREFS,
+  getNotificationPermissionStatus,
+  getNotificationPreferences,
+  isNotificationsSupported,
+  reconcileNotifications,
+  requestNotificationPermissions,
+  sendGroupedTestNotifications,
+  updateNotificationPreferences,
+  type NotificationPreferences,
+  type PermissionSummary,
+} from "@/services/notifications/notificationService";
 import {
   exportBackupJSON,
   exportLoansCSV,
@@ -57,6 +74,20 @@ export default function SettingsScreen() {
   const [defaultRate, setDefaultRate] = useState("5");
   const [defaultDueDays, setDefaultDueDays] = useState<TermDaysPref>("30");
 
+  // Offline notification preferences
+  const [notifPrefs, setNotifPrefs] = useState<NotificationPreferences>(
+    DEFAULT_NOTIFICATION_PREFS,
+  );
+  const [notifPermission, setNotifPermission] = useState<PermissionSummary>({
+    granted: false,
+    canAskAgain: true,
+    status: "unsupported",
+  });
+  const [scheduledNotifCount, setScheduledNotifCount] = useState(0);
+  const [isSendingTestNotif, setIsSendingTestNotif] = useState(false);
+  const isUpdatingNotifRef = useRef(false);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   // Restore Modal State
   const [isRestoreModalVisible, setIsRestoreModalVisible] = useState(false);
   const [restoreJsonInput, setRestoreJsonInput] = useState("");
@@ -68,13 +99,26 @@ export default function SettingsScreen() {
 
   const loadStatsAndPreferences = useCallback(async () => {
     try {
-      const [b, l, p, savedType, savedRate, savedDueDays] = await Promise.all([
+      const [
+        b,
+        l,
+        p,
+        savedType,
+        savedRate,
+        savedDueDays,
+        loadedNotifPrefs,
+        permSummary,
+        scheduledRows,
+      ] = await Promise.all([
         borrowerHelper.getAll(db),
         loanHelper.getAll(db),
         paymentHelper.getAll(db),
         syncStateHelper.get(db, "pref_default_interest_type"),
         syncStateHelper.get(db, "pref_default_interest_rate"),
         syncStateHelper.get(db, "pref_default_due_days"),
+        getNotificationPreferences(db),
+        getNotificationPermissionStatus(),
+        notificationDbHelper.getScheduled(db),
       ]);
 
       setStats({ borrowers: b.length, loans: l.length, payments: p.length });
@@ -82,6 +126,9 @@ export default function SettingsScreen() {
       if (savedType) setDefaultInterestType(savedType as InterestTypePref);
       if (savedRate) setDefaultRate(savedRate);
       if (savedDueDays) setDefaultDueDays(savedDueDays as TermDaysPref);
+      setNotifPrefs(loadedNotifPrefs);
+      setNotifPermission(permSummary);
+      setScheduledNotifCount(scheduledRows.length);
     } catch (err) {
       console.error("Failed to load settings data:", err);
     }
@@ -94,12 +141,51 @@ export default function SettingsScreen() {
   useFocusEffect(
     useCallback(() => {
       loadStatsAndPreferences();
+      return () => {
+        setIsRestoreModalVisible(false);
+        setIsClearConfirmOpen(false);
+      };
     }, [loadStatsAndPreferences]),
   );
 
+  // Refresh permission banner & schedule count when user returns from OS notification settings
+  useEffect(() => {
+    if (!isNotificationsSupported()) return;
+    const sub = AppState.addEventListener("change", (nextState) => {
+      if (nextState !== "active") return;
+      void (async () => {
+        try {
+          const perm = await getNotificationPermissionStatus();
+          setNotifPermission(perm);
+          if (perm.granted) {
+            const count = await reconcileNotifications(db);
+            setScheduledNotifCount(count);
+          }
+        } catch (err) {
+          console.warn("Failed to refresh notification permission on resume:", err);
+        }
+      })();
+    });
+    return () => {
+      sub.remove();
+    };
+  }, [db]);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+      }
+    };
+  }, []);
+
   const triggerSaveFeedback = () => {
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     setSaveIndicator(true);
-    setTimeout(() => setSaveIndicator(false), 1500);
+    saveTimerRef.current = setTimeout(() => {
+      saveTimerRef.current = null;
+      setSaveIndicator(false);
+    }, 1500);
   };
 
   const handleUpdateInterestType = async (type: InterestTypePref) => {
@@ -119,6 +205,148 @@ export default function SettingsScreen() {
     setDefaultDueDays(days);
     await syncStateHelper.set(db, "pref_default_due_days", days);
     triggerSaveFeedback();
+  };
+
+  const handleToggleNotifications = async (nextEnabled: boolean) => {
+    if (isUpdatingNotifRef.current) return;
+    isUpdatingNotifRef.current = true;
+    const previousPrefs = notifPrefs;
+    setNotifPrefs((prev) => ({ ...prev, enabled: nextEnabled }));
+
+    try {
+      if (nextEnabled && isNotificationsSupported()) {
+        const perm = await requestNotificationPermissions();
+        setNotifPermission(perm);
+        if (!perm.granted) {
+          setNotifPrefs(previousPrefs);
+          Alert.alert(
+            "Reminders Permission Needed",
+            perm.canAskAgain
+              ? "Allow notifications so PautangBai can remind you about upcoming and overdue payments offline."
+              : "Notifications are turned off for PautangBai in device settings. Open system settings to enable them.",
+            perm.canAskAgain
+              ? [{ text: "OK" }]
+              : [
+                  { text: "Cancel", style: "cancel" },
+                  {
+                    text: "Open Settings",
+                    onPress: () => {
+                      void Linking.openSettings();
+                    },
+                  },
+                ],
+          );
+          return;
+        }
+      }
+
+      const updated = await updateNotificationPreferences(
+        db,
+        { enabled: nextEnabled },
+        { skipDebounce: true },
+      );
+      setNotifPrefs(updated);
+      const count = await reconcileNotifications(db);
+      setScheduledNotifCount(count);
+      triggerSaveFeedback();
+    } catch (err) {
+      console.error("Failed to toggle reminders:", err);
+      setNotifPrefs(previousPrefs);
+      Alert.alert("Error", "Could not update reminder settings. Please try again.");
+    } finally {
+      isUpdatingNotifRef.current = false;
+    }
+  };
+
+  const handleUpdateNotifPrefs = async (
+    partial: Partial<NotificationPreferences>,
+  ) => {
+    if (isUpdatingNotifRef.current) return;
+    isUpdatingNotifRef.current = true;
+    const previousPrefs = notifPrefs;
+    setNotifPrefs((prev) => ({ ...prev, ...partial }));
+
+    try {
+      const updated = await updateNotificationPreferences(db, partial, {
+        skipDebounce: true,
+      });
+      setNotifPrefs(updated);
+      const count = await reconcileNotifications(db);
+      setScheduledNotifCount(count);
+      triggerSaveFeedback();
+    } catch (err) {
+      console.error("Failed to update reminder preferences:", err);
+      setNotifPrefs(previousPrefs);
+      Alert.alert("Error", "Could not save reminder preference.");
+    } finally {
+      isUpdatingNotifRef.current = false;
+    }
+  };
+
+  const handleGrantNotifPermission = async () => {
+    if (isUpdatingNotifRef.current) return;
+    isUpdatingNotifRef.current = true;
+    try {
+      const perm = await requestNotificationPermissions();
+      setNotifPermission(perm);
+      if (perm.granted) {
+        const count = await reconcileNotifications(db);
+        setScheduledNotifCount(count);
+        triggerSaveFeedback();
+      } else if (!perm.canAskAgain) {
+        void Linking.openSettings();
+      }
+    } catch (err) {
+      console.error("Failed to request notification permission:", err);
+      Alert.alert("Error", "Could not check notification permission.");
+    } finally {
+      isUpdatingNotifRef.current = false;
+    }
+  };
+
+  const handleSendTestNotifications = async () => {
+    if (isSendingTestNotif) return;
+    setIsSendingTestNotif(true);
+    try {
+      const wasGranted = notifPermission.granted;
+      const result = await sendGroupedTestNotifications(db);
+      const perm = await getNotificationPermissionStatus();
+      setNotifPermission(perm);
+      if (perm.granted && !wasGranted) {
+        const count = await reconcileNotifications(db);
+        setScheduledNotifCount(count);
+      }
+      if (!result.ok) {
+        Alert.alert(
+          "Unable to Send Preview",
+          result.reason || "Check notification permissions and try again.",
+          !perm.canAskAgain && isNotificationsSupported()
+            ? [
+                { text: "Cancel", style: "cancel" },
+                {
+                  text: "Open Settings",
+                  onPress: () => {
+                    void Linking.openSettings();
+                  },
+                },
+              ]
+            : [{ text: "OK" }],
+        );
+      } else {
+        Alert.alert(
+          "Preview Sent",
+          "Pull down your notification shade to see the grouped PautangBai reminders. Tap one to open the loan.",
+        );
+      }
+    } catch (err) {
+      console.error("Failed to send preview notifications:", err);
+      Alert.alert(
+        "Unable to Send Preview",
+        "Something went wrong while firing the preview reminders.",
+      );
+    } finally {
+      setIsSendingTestNotif(false);
+    }
   };
 
   const handleExportJSON = async () => {
@@ -201,6 +429,7 @@ export default function SettingsScreen() {
     setIsSeeding(true);
     try {
       await seedSampleData(db);
+      await reconcileNotifications(db);
       await loadStatsAndPreferences();
 
       Alert.alert(
@@ -512,6 +741,218 @@ export default function SettingsScreen() {
               </View>
             </View>
 
+            {/* Section: Payment Reminders */}
+            <View className="flex-row items-center gap-1.5 mt-2 mb-2 ml-1">
+              <View className="w-1.5 h-1.5 rounded-full bg-forest-900/40" />
+              <Text className="text-[11px] font-black text-forest-900/70 tracking-widest uppercase">
+                PAYMENT REMINDERS
+              </Text>
+            </View>
+
+            <View className="rounded-3xl bg-white border border-forest-900/10 p-4 shadow-xs mb-4">
+              <View className="flex-row items-center justify-between gap-3">
+                <View className="flex-row items-center gap-3 flex-1 min-w-0">
+                  <View className="w-10 h-10 rounded-2xl bg-forest-900/10 items-center justify-center shrink-0">
+                    <Ionicons
+                      name="notifications-outline"
+                      size={20}
+                      color="#173D35"
+                    />
+                  </View>
+                  <View className="flex-1 min-w-0">
+                    <Text className="text-sm font-bold text-ink">
+                      Offline Payment Reminders
+                    </Text>
+                    <Text className="text-xs text-slate mt-0.5">
+                      {!isNotificationsSupported()
+                        ? "Available on Android and iOS devices"
+                        : notifPrefs.enabled && notifPermission.granted
+                          ? `${scheduledNotifCount} ${scheduledNotifCount === 1 ? "reminder" : "reminders"} scheduled on device`
+                          : notifPrefs.enabled
+                            ? "Allow notifications to schedule local alerts"
+                            : "Reminders paused on this device"}
+                    </Text>
+                  </View>
+                </View>
+
+                <Switch
+                  value={notifPrefs.enabled}
+                  disabled={!isNotificationsSupported()}
+                  onValueChange={(val) => {
+                    void handleToggleNotifications(val);
+                  }}
+                  trackColor={{ false: "#D1D5DB", true: "#287A63" }}
+                  thumbColor="#FFFFFF"
+                  accessibilityLabel="Toggle offline payment reminders"
+                />
+              </View>
+
+              {isNotificationsSupported() &&
+                notifPrefs.enabled &&
+                !notifPermission.granted && (
+                  <View className="mt-3 p-3 rounded-2xl bg-amber-50 border border-amber-300 flex-row items-center justify-between gap-2">
+                    <View className="flex-1 min-w-0">
+                      <Text className="text-xs font-extrabold text-amber-900">
+                        Permission needed
+                      </Text>
+                      <Text className="text-[11px] text-amber-800 mt-0.5">
+                        Enable notifications so due-date alerts fire offline.
+                      </Text>
+                    </View>
+                    <Pressable
+                      onPress={() => {
+                        void handleGrantNotifPermission();
+                      }}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        notifPermission.canAskAgain
+                          ? "Allow notifications"
+                          : "Open device notification settings"
+                      }
+                      className="min-h-[38px] px-3.5 py-2 rounded-xl bg-forest-900 active:opacity-85 shrink-0 items-center justify-center"
+                    >
+                      <Text className="text-[11px] font-extrabold text-white">
+                        {notifPermission.canAskAgain ? "Allow" : "Settings"}
+                      </Text>
+                    </Pressable>
+                  </View>
+                )}
+
+              {notifPrefs.enabled && (
+                <>
+                  {/* Reminder Types */}
+                  <View className="pt-3 mt-3 border-t border-border/70">
+                    <Text className="text-xs font-bold text-slate mb-2">
+                      Alert Categories
+                    </Text>
+                    <View className="flex-row gap-2">
+                      <Pressable
+                        onPress={() => {
+                          void handleUpdateNotifPrefs({
+                            notifyUpcoming: !notifPrefs.notifyUpcoming,
+                          });
+                        }}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: notifPrefs.notifyUpcoming }}
+                        className={`flex-1 min-h-[42px] px-2.5 py-2 rounded-xl border flex-row items-center justify-center gap-1.5 ${
+                          notifPrefs.notifyUpcoming
+                            ? "bg-forest-900 border-forest-900"
+                            : "bg-slate-50 border-border"
+                        }`}
+                      >
+                        {notifPrefs.notifyUpcoming && (
+                          <Ionicons
+                            name="checkmark-circle"
+                            size={14}
+                            color="#A8DCC5"
+                          />
+                        )}
+                        <Text
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.8}
+                          maxFontSizeMultiplier={1.2}
+                          className={`shrink text-xs font-bold ${
+                            notifPrefs.notifyUpcoming
+                              ? "text-white"
+                              : "text-forest-900"
+                          }`}
+                        >
+                          Upcoming &amp; Due
+                        </Text>
+                      </Pressable>
+
+                      <Pressable
+                        onPress={() => {
+                          void handleUpdateNotifPrefs({
+                            notifyOverdue: !notifPrefs.notifyOverdue,
+                          });
+                        }}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: notifPrefs.notifyOverdue }}
+                        className={`flex-1 min-h-[42px] px-2.5 py-2 rounded-xl border flex-row items-center justify-center gap-1.5 ${
+                          notifPrefs.notifyOverdue
+                            ? "bg-forest-900 border-forest-900"
+                            : "bg-slate-50 border-border"
+                        }`}
+                      >
+                        {notifPrefs.notifyOverdue && (
+                          <Ionicons
+                            name="checkmark-circle"
+                            size={14}
+                            color="#A8DCC5"
+                          />
+                        )}
+                        <Text
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.8}
+                          maxFontSizeMultiplier={1.2}
+                          className={`shrink text-xs font-bold ${
+                            notifPrefs.notifyOverdue
+                              ? "text-white"
+                              : "text-forest-900"
+                          }`}
+                        >
+                          Overdue Alerts
+                        </Text>
+                      </Pressable>
+                    </View>
+                    {!notifPrefs.notifyUpcoming && !notifPrefs.notifyOverdue && (
+                      <Text className="text-[11px] text-amber-800 mt-1.5">
+                        Turn on at least one category to schedule reminders.
+                      </Text>
+                    )}
+                  </View>
+
+                  {/* Reminder Hour */}
+                  <View className="pt-3 mt-3 border-t border-border/70">
+                    <Text className="text-xs font-bold text-slate mb-2">
+                      Daily Reminder Time
+                    </Text>
+                    <View className="flex-row gap-1.5">
+                      {[
+                        { hour: 8, label: "8:00 AM" },
+                        { hour: 9, label: "9:00 AM" },
+                        { hour: 12, label: "12:00 PM" },
+                        { hour: 18, label: "6:00 PM" },
+                      ].map((slot) => {
+                        const isSelected = notifPrefs.hour === slot.hour;
+                        return (
+                          <Pressable
+                            key={slot.hour}
+                            onPress={() => {
+                              void handleUpdateNotifPrefs({ hour: slot.hour });
+                            }}
+                            accessibilityRole="radio"
+                            accessibilityState={{ selected: isSelected }}
+                            className={`flex-1 min-h-[40px] py-2 px-1 rounded-xl border items-center justify-center ${
+                              isSelected
+                                ? "bg-forest-900 border-forest-900"
+                                : "bg-slate-50 border-border"
+                            }`}
+                          >
+                            <Text
+                              numberOfLines={1}
+                              adjustsFontSizeToFit
+                              minimumFontScale={0.7}
+                              maxFontSizeMultiplier={1.15}
+                              className={`text-[11px] font-bold ${
+                                isSelected ? "text-white" : "text-forest-900"
+                              }`}
+                            >
+                              {slot.label}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+                </>
+              )}
+            </View>
+
             {/* Section: Data Vault & Backups */}
             <View className="flex-row items-center gap-1.5 mt-2 mb-2 ml-1">
               <View className="w-1.5 h-1.5 rounded-full bg-forest-900/40" />
@@ -677,6 +1118,38 @@ export default function SettingsScreen() {
                   </>
                 )}
               </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  void handleSendTestNotifications();
+                }}
+                disabled={isSendingTestNotif}
+                accessibilityRole="button"
+                accessibilityLabel="Preview grouped payment reminders"
+                className={`mt-2.5 min-h-[44px] px-3 rounded-2xl bg-slate-50 border border-border items-center justify-center flex-row gap-2 active:bg-slate-100 ${
+                  isSendingTestNotif ? "opacity-70" : ""
+                }`}
+              >
+                {isSendingTestNotif ? (
+                  <ActivityIndicator size="small" color="#173D35" />
+                ) : (
+                  <>
+                    <Ionicons
+                      name="notifications-outline"
+                      size={17}
+                      color="#173D35"
+                    />
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.85}
+                      className="text-forest-900 text-xs font-black tracking-wide uppercase"
+                    >
+                      Preview Grouped Reminders
+                    </Text>
+                  </>
+                )}
+              </Pressable>
             </View>
 
             {/* Section: Application Overview */}
@@ -749,7 +1222,7 @@ export default function SettingsScreen() {
                   numberOfLines={1}
                   className="text-xs font-bold text-slate shrink-0"
                 >
-                  v1.1.0 (Build 6)
+                  {`v${Constants.expoConfig?.version ?? "1.3.0"} (Build ${Constants.expoConfig?.android?.versionCode ?? 8})`}
                 </Text>
               </View>
             </View>

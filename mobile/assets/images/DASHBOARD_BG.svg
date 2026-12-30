@@ -4,10 +4,10 @@
   <defs>
     <!-- Soft luminous pond canvas gradient -->
     <linearGradient id="dashCanvas" x1="0" y1="0" x2="1080" y2="1600" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#EFF8F2"/>
-      <stop offset="0.45" stop-color="#E1F2E7"/>
-      <stop offset="0.85" stop-color="#D1EBDB"/>
-      <stop offset="1" stop-color="#BEE3CB"/>
+      <stop stop-color="#D2ECD9"/>
+      <stop offset="0.45" stop-color="#BFE4CB"/>
+      <stop offset="0.85" stop-color="#ACDBBD"/>
+      <stop offset="1" stop-color="#96CEAC"/>
     </linearGradient>
 
     <!-- Deep flowing forest gradient for bottom footer -->
@@ -18,9 +18,9 @@
     </linearGradient>
 
     <!-- Lush leaf gradient -->
-    <linearGradient id="padGrad" x1="0" y1="0" x2="120" y2="80" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#84D3AB"/>
-      <stop offset="1" stop-color="#5BB88A"/>
+    <linearGradient id="padGrad" x1="10" y1="5" x2="115" y2="95" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8AD8B0"/>
+      <stop offset="1" stop-color="#56B586"/>
     </linearGradient>
 
     <!-- Golden Coin gradient -->
@@ -30,12 +30,14 @@
       <stop offset="1" stop-color="#DF9B28"/>
     </linearGradient>
 
-    <!-- Reusable Lily Pad with notch and veins -->
+    <!-- Reusable Full Round Lily Pad with classic V-notch and veins -->
     <g id="pad">
-      <path d="M0 42C9 8 51-10 85 4C110 14 126 38 122 61C94 47 75 47 58 65C39 86 11 75 0 42Z" fill="url(#padGrad)"/>
-      <path d="M58 65C58 46 70 26 94 13" stroke="#287A63" stroke-width="3.5" stroke-linecap="round"/>
-      <path d="M58 65C45 50 32 38 18 30" stroke="#287A63" stroke-width="2.5" stroke-linecap="round" opacity="0.6"/>
-      <path d="M85 4L77 26L94 21" fill="#A8DCC5" opacity="0.8"/>
+      <path d="M114.3 59.6 A56 48 0 1 1 112.6 31.6 Q88 42 64 48 Q88 53 114.3 59.6 Z" fill="url(#padGrad)"/>
+      <path d="M62 48 Q65 26 72 11" stroke="#287A63" stroke-width="2.6" stroke-linecap="round" opacity="0.45"/>
+      <path d="M62 48 Q42 30 24 20" stroke="#287A63" stroke-width="2.8" stroke-linecap="round" opacity="0.5"/>
+      <path d="M62 48 Q36 48 15 51" stroke="#287A63" stroke-width="2.6" stroke-linecap="round" opacity="0.42"/>
+      <path d="M62 48 Q44 66 31 80" stroke="#287A63" stroke-width="2.6" stroke-linecap="round" opacity="0.45"/>
+      <path d="M62 48 Q74 68 87 82" stroke="#287A63" stroke-width="2.4" stroke-linecap="round" opacity="0.38"/>
     </g>
 
     <!-- Reusable Embossed Peso Coin -->
@@ -43,6 +45,17 @@
       <circle cx="0" cy="0" r="38" fill="url(#coinGrad)"/>
       <circle cx="0" cy="0" r="30" stroke="#B87D20" stroke-width="3" opacity="0.7"/>
       <path d="M-9-15H5C18-15 18 0 5 0H-9M-9-15V17M-17-5H5M-17 5H5" stroke="#75470D" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Reusable Water Lily Blossom -->
+    <g id="lotus">
+      <ellipse cx="-18" cy="4" rx="16" ry="8" transform="rotate(-24 -18 4)" fill="#F3E6D3"/>
+      <ellipse cx="18" cy="4" rx="16" ry="8" transform="rotate(24 18 4)" fill="#F3E6D3"/>
+      <ellipse cx="-11" cy="-3" rx="13" ry="7" transform="rotate(-48 -11 -3)" fill="#FFF9EE"/>
+      <ellipse cx="11" cy="-3" rx="13" ry="7" transform="rotate(48 11 -3)" fill="#FFF9EE"/>
+      <ellipse cx="0" cy="-6" rx="9" ry="15" fill="#FFFDF7"/>
+      <circle cx="0" cy="3" r="6.5" fill="#F2BA5A"/>
+      <circle cx="-2" cy="1.5" r="2" fill="#FFE8A3"/>
     </g>
   </defs>
 
@@ -71,9 +84,37 @@
   <g opacity="0.5" transform="translate(980 1140) rotate(-25) scale(0.6)"><use href="#pad"/></g>
   <g opacity="0.5" transform="translate(1020 1020) rotate(14) scale(0.42)"><use href="#coin"/></g>
 
+  <!-- Center pond watermark accents (subtle water lilies, ripples & floating peso coins) -->
+  <!-- Upper-center left cluster -->
+  <circle cx="290" cy="545" r="175" fill="#72C59B" opacity="0.09"/>
+  <circle cx="290" cy="545" r="120" stroke="#287A63" stroke-width="2" opacity="0.10"/>
+  <g opacity="0.34" transform="translate(225 502) rotate(-14) scale(0.82)"><use href="#pad"/></g>
+  <g opacity="0.46" transform="translate(282 528) rotate(-8) scale(0.85)"><use href="#lotus"/></g>
+  <g opacity="0.34" transform="translate(360 475) rotate(16) scale(0.45)"><use href="#coin"/></g>
+
+  <!-- Upper-center right counter-balance -->
+  <circle cx="775" cy="685" r="95" stroke="#287A63" stroke-width="2" opacity="0.09"/>
+  <g opacity="0.32" transform="translate(775 685) rotate(-12) scale(0.48)"><use href="#coin"/></g>
+
+  <!-- Dead-center focal pond cluster -->
+  <circle cx="565" cy="940" r="235" fill="#72C59B" opacity="0.09"/>
+  <circle cx="565" cy="940" r="165" stroke="#287A63" stroke-width="2.2" opacity="0.10"/>
+  <circle cx="565" cy="940" r="95" stroke="#287A63" stroke-width="1.8" opacity="0.09"/>
+  <g opacity="0.34" transform="translate(475 896) rotate(16) scale(1.02)"><use href="#pad"/></g>
+  <g opacity="0.28" transform="translate(658 1022) rotate(-145) scale(0.74)"><use href="#pad"/></g>
+  <g opacity="0.48" transform="translate(524 958) rotate(8) scale(1.05)"><use href="#lotus"/></g>
+  <g opacity="0.36" transform="translate(650 865) rotate(-15) scale(0.58)"><use href="#coin"/></g>
+  <circle cx="460" cy="875" r="5" fill="#FFE8A3" opacity="0.5"/>
+  <circle cx="695" cy="915" r="4" fill="#F2BA5A" opacity="0.45"/>
+
+  <!-- Lower-center left drifting pad & coin -->
+  <circle cx="335" cy="1285" r="120" stroke="#287A63" stroke-width="2" opacity="0.09"/>
+  <g opacity="0.32" transform="translate(275 1255) rotate(-22) scale(0.72)"><use href="#pad"/></g>
+  <g opacity="0.34" transform="translate(390 1320) rotate(12) scale(0.46)"><use href="#coin"/></g>
+
   <!-- Lower pond layered wave landscape (cradles bottom nav tab) -->
-  <path d="M0 1520C190 1465 330 1515 470 1560C620 1610 760 1595 900 1545C990 1515 1045 1525 1080 1540V1920H0V1520Z" fill="#A8DCC5" opacity="0.55"/>
-  <path d="M0 1600C170 1540 305 1585 450 1630C600 1675 745 1660 885 1615C985 1580 1040 1595 1080 1615V1920H0V1600Z" fill="#72C59B" opacity="0.4"/>
+  <path d="M0 1520C190 1465 330 1515 470 1560C620 1610 760 1595 900 1545C990 1515 1045 1525 1080 1540V1920H0V1520Z" fill="#8AD0AC" opacity="0.5"/>
+  <path d="M0 1600C170 1540 305 1585 450 1630C600 1675 745 1660 885 1615C985 1580 1040 1595 1080 1615V1920H0V1600Z" fill="#5AB88B" opacity="0.45"/>
   <path d="M0 1675C160 1610 295 1655 440 1700C590 1745 735 1725 875 1680C975 1645 1040 1660 1080 1680V1920H0V1675Z" fill="url(#dashForest)"/>
 
   <!-- Wave highlights -->

@@ -5,6 +5,8 @@ import {
   Text,
   Pressable,
   Keyboard,
+  Platform,
+  BackHandler,
   useWindowDimensions,
 } from "react-native";
 import Animated, {
@@ -24,6 +26,7 @@ import Svg, { Path } from "react-native-svg";
 import { getLocalDateString } from "@/services/date/dateUtils";
 import { FeedbackModal } from "@/components/feedback-modal";
 import { AnimatedPressable } from "@/components/animated-pressable";
+import { useLocalNotifications } from "@/services/notifications/useLocalNotifications";
 
 type BottomTabBarProps = Parameters<
   NonNullable<React.ComponentProps<typeof Tabs>["tabBar"]>
@@ -60,6 +63,129 @@ const TAB_CONFIG: Record<TabRouteName, TabMeta> = {
   },
 };
 
+interface TabNavItemProps {
+  config: TabMeta;
+  isFocused: boolean;
+  hasBadge: boolean;
+  overdueCount: number;
+  reducedMotion: boolean;
+  onPress: () => void;
+  onLongPress: () => void;
+}
+
+function TabNavItem({
+  config,
+  isFocused,
+  hasBadge,
+  overdueCount,
+  reducedMotion,
+  onPress,
+  onLongPress,
+}: TabNavItemProps) {
+  const focusProgress = useSharedValue(isFocused ? 1 : 0);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      focusProgress.set(isFocused ? 1 : 0);
+      return;
+    }
+    focusProgress.set(
+      withTiming(isFocused ? 1 : 0, {
+        duration: isFocused ? 220 : 140,
+        easing: isFocused ? Easing.out(Easing.cubic) : Easing.in(Easing.quad),
+      }),
+    );
+  }, [focusProgress, isFocused, reducedMotion]);
+
+  useEffect(() => {
+    return () => {
+      cancelAnimation(focusProgress);
+    };
+  }, [focusProgress]);
+
+  const indicatorStyle = useAnimatedStyle(() => ({
+    opacity: focusProgress.value,
+    transform: [
+      {
+        scaleX: interpolate(
+          focusProgress.value,
+          [0, 1],
+          [0.35, 1],
+          Extrapolation.CLAMP,
+        ),
+      },
+    ],
+  }));
+
+  return (
+    <AnimatedPressable
+      variant="icon"
+      haptic="selection"
+      containerClassName="w-full"
+      accessibilityRole="tab"
+      accessibilityState={{ selected: isFocused }}
+      accessibilityLabel={config.label}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      className="w-full items-center justify-center py-1"
+    >
+      <View
+        style={{
+          width: 56,
+          height: 30,
+          alignItems: "center",
+          justifyContent: "center",
+          alignSelf: "center",
+          position: "relative",
+          marginBottom: 2,
+        }}
+      >
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: "absolute",
+              width: 56,
+              height: 30,
+              borderRadius: 15,
+              backgroundColor: "#BCE9CA",
+              borderWidth: 1,
+              borderColor: "#93D6AF",
+            },
+            indicatorStyle,
+          ]}
+        />
+        <Ionicons
+          name={isFocused ? config.activeIcon : config.inactiveIcon}
+          size={21}
+          color={isFocused ? "#173D35" : "#5E6F69"}
+        />
+        {hasBadge && (
+          <View className="absolute -top-0.5 right-0.5 bg-amber border-[1.5px] border-white min-w-[16px] h-4 rounded-full items-center justify-center px-1">
+            <Text
+              maxFontSizeMultiplier={1}
+              className="text-[9px] font-extrabold text-forest text-center"
+            >
+              {overdueCount > 9 ? "9+" : overdueCount}
+            </Text>
+          </View>
+        )}
+      </View>
+      <Text
+        className={`text-[10px] text-center self-center ${
+          isFocused ? "text-forest font-bold" : "text-[#5E6F69] font-medium"
+        }`}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
+        maxFontSizeMultiplier={1.15}
+      >
+        {config.label}
+      </Text>
+    </AnimatedPressable>
+  );
+}
+
 function ImpeccableFloatingScoopedTabBar({
   state,
   descriptors,
@@ -73,10 +199,12 @@ function ImpeccableFloatingScoopedTabBar({
   const [borrowerCount, setBorrowerCount] = useState(0);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isMenuMounted, setIsMenuMounted] = useState(false);
+  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
   const [isNoBorrowersModalOpen, setIsNoBorrowersModalOpen] = useState(false);
   const reducedMotion = useReducedMotion();
   const menuProgress = useSharedValue(0);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevTabIndexRef = useRef(state.index);
   const { width: screenWidth } = useWindowDimensions();
 
   const clearCloseTimer = useCallback(() => {
@@ -85,6 +213,17 @@ function ImpeccableFloatingScoopedTabBar({
       closeTimerRef.current = null;
     }
   }, []);
+
+  useEffect(() => {
+    if (prevTabIndexRef.current !== state.index) {
+      prevTabIndexRef.current = state.index;
+      clearCloseTimer();
+      menuProgress.set(0);
+      setIsMenuOpen(false);
+      setIsMenuMounted(false);
+      setIsNoBorrowersModalOpen(false);
+    }
+  }, [clearCloseTimer, menuProgress, state.index]);
 
   const openMenu = useCallback(() => {
     Keyboard.dismiss();
@@ -143,6 +282,33 @@ function ImpeccableFloatingScoopedTabBar({
   }, [clearCloseTimer, isMenuMounted, isMenuOpen, menuProgress, reducedMotion]);
 
   useEffect(() => {
+    const showEvent =
+      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent =
+      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const showSub = Keyboard.addListener(showEvent, () => {
+      setIsKeyboardVisible(true);
+      setIsMenuOpen(false);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setIsKeyboardVisible(false);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      closeMenu();
+      return true;
+    });
+    return () => sub.remove();
+  }, [closeMenu, isMenuOpen]);
+
+  useEffect(() => {
     return () => {
       clearCloseTimer();
       cancelAnimation(menuProgress);
@@ -151,6 +317,50 @@ function ImpeccableFloatingScoopedTabBar({
 
   const backdropStyle = useAnimatedStyle(() => ({
     opacity: menuProgress.value,
+  }));
+
+  const fabClosedIconStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
+      menuProgress.value,
+      [0, 0.45],
+      [1, 0],
+      Extrapolation.CLAMP,
+    ),
+    transform: [
+      {
+        rotate: `${interpolate(menuProgress.value, [0, 1], [0, 90], Extrapolation.CLAMP)}deg`,
+      },
+      {
+        scale: interpolate(
+          menuProgress.value,
+          [0, 0.5],
+          [1, 0.72],
+          Extrapolation.CLAMP,
+        ),
+      },
+    ],
+  }));
+
+  const fabOpenIconStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
+      menuProgress.value,
+      [0.45, 1],
+      [0, 1],
+      Extrapolation.CLAMP,
+    ),
+    transform: [
+      {
+        rotate: `${interpolate(menuProgress.value, [0, 1], [-90, 0], Extrapolation.CLAMP)}deg`,
+      },
+      {
+        scale: interpolate(
+          menuProgress.value,
+          [0.45, 1],
+          [0.72, 1],
+          Extrapolation.CLAMP,
+        ),
+      },
+    ],
   }));
 
   const topPillStyle = useAnimatedStyle(() => ({
@@ -344,52 +554,21 @@ function ImpeccableFloatingScoopedTabBar({
     };
 
     return (
-      <AnimatedPressable
+      <TabNavItem
         key={route.key}
-        variant="icon"
-        haptic="selection"
-        containerClassName="w-full"
-        accessibilityRole="tab"
-        accessibilityState={{ selected: isFocused }}
-        accessibilityLabel={config.label}
+        config={config}
+        isFocused={isFocused}
+        hasBadge={hasBadge}
+        overdueCount={overdueCount}
+        reducedMotion={Boolean(reducedMotion)}
         onPress={onPress}
         onLongPress={onLongPress}
-        className="w-full items-center justify-center py-1"
-      >
-        <View className="w-7 h-6 items-center justify-center self-center relative mb-0.5">
-          <Ionicons
-            name={isFocused ? config.activeIcon : config.inactiveIcon}
-            size={22}
-            color={isFocused ? "#173D35" : "#6E7E78"}
-          />
-          {hasBadge && (
-            <View className="absolute -top-1 -right-2 bg-amber border-[1.5px] border-white min-w-[16px] h-4 rounded-full items-center justify-center px-1">
-              <Text
-                maxFontSizeMultiplier={1}
-                className="text-[9px] font-extrabold text-forest text-center"
-              >
-                {overdueCount > 9 ? "9+" : overdueCount}
-              </Text>
-            </View>
-          )}
-        </View>
-        <Text
-          className={`text-[10px] text-center self-center ${
-            isFocused ? "text-forest font-bold" : "text-[#6E7E78] font-medium"
-          }`}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.8}
-          maxFontSizeMultiplier={1.15}
-        >
-          {config.label}
-        </Text>
-      </AnimatedPressable>
+      />
     );
   };
 
   const currentRoute = state.routes[state.index];
-  if (currentRoute?.name === "settings") {
+  if (currentRoute?.name === "settings" || isKeyboardVisible) {
     return null;
   }
 
@@ -458,23 +637,23 @@ function ImpeccableFloatingScoopedTabBar({
               <AnimatedPressable
                 variant="button"
                 onPress={() => handleAction("new_loan")}
-                className="flex-row items-center gap-3 bg-white px-6 py-3 rounded-full border border-border/80 shadow-lg"
+                className="flex-row items-center gap-3 bg-forest px-6 py-3 rounded-full border border-forest shadow-lg"
                 style={{
-                  elevation: 8,
+                  elevation: 10,
                   shadowColor: "#173D35",
-                  shadowOffset: { width: 0, height: 4 },
-                  shadowOpacity: 0.14,
-                  shadowRadius: 10,
+                  shadowOffset: { width: 0, height: 5 },
+                  shadowOpacity: 0.24,
+                  shadowRadius: 12,
                 }}
               >
-                <View className="w-8 h-8 rounded-full bg-forest/10 items-center justify-center">
+                <View className="w-8 h-8 rounded-full bg-mint/20 items-center justify-center">
                   <MaterialCommunityIcons
                     name="cash-plus"
                     size={20}
-                    color="#173D35"
+                    color="#A8DCC5"
                   />
                 </View>
-                <Text className="text-[15px] font-semibold text-forest text-center">
+                <Text className="text-[15px] font-bold text-white text-center">
                   Add Utang Record
                 </Text>
               </AnimatedPressable>
@@ -625,7 +804,9 @@ function ImpeccableFloatingScoopedTabBar({
             accessibilityRole="button"
             accessibilityLabel="Pautang actions"
             accessibilityState={{ expanded: isMenuOpen }}
-            className="w-[64px] h-[64px] rounded-full bg-forest border-[3.5px] border-white items-center justify-center shadow-xl"
+            className={`w-[64px] h-[64px] rounded-full border-[3.5px] border-white items-center justify-center shadow-xl ${
+              isMenuOpen ? "bg-bai" : "bg-forest"
+            }`}
             style={{
               elevation: 10,
               shadowColor: "#173D35",
@@ -634,15 +815,28 @@ function ImpeccableFloatingScoopedTabBar({
               shadowRadius: 8,
             }}
           >
-            {isMenuOpen ? (
-              <Ionicons name="close" size={30} color="#FFFFFF" />
-            ) : (
-              <MaterialCommunityIcons
-                name="cash-plus"
-                size={30}
-                color="#FFFFFF"
-              />
-            )}
+            <View className="w-8 h-8 items-center justify-center">
+              <Animated.View
+                style={[
+                  { position: "absolute", alignItems: "center", justifyContent: "center" },
+                  fabClosedIconStyle,
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="cash-plus"
+                  size={30}
+                  color="#FFFFFF"
+                />
+              </Animated.View>
+              <Animated.View
+                style={[
+                  { position: "absolute", alignItems: "center", justifyContent: "center" },
+                  fabOpenIconStyle,
+                ]}
+              >
+                <Ionicons name="close" size={30} color="#FFFFFF" />
+              </Animated.View>
+            </View>
           </AnimatedPressable>
         </View>
       </View>
@@ -670,6 +864,9 @@ function ImpeccableFloatingScoopedTabBar({
 }
 
 export default function AppTabs() {
+  const db = useSQLiteContext();
+  useLocalNotifications(db);
+
   return (
     <Tabs
       tabBar={(props) => <ImpeccableFloatingScoopedTabBar {...props} />}

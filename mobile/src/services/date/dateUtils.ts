@@ -15,6 +15,29 @@ export function parseLocalDate(dateStr: string): Date {
   return new Date(year, month - 1, day, 12, 0, 0); // midday avoids DST shift
 }
 
+/**
+ * Construct a local wall-clock Date for YYYY-MM-DD at the given hour and minute.
+ * Returns null if dateStr is invalid.
+ */
+export function buildLocalDateAtTime(
+  dateStr: string,
+  hour: number,
+  minute: number = 0,
+): Date | null {
+  if (!isValidDateString(dateStr)) return null;
+  const [year, month, day] = dateStr.split('-').map(Number);
+  return new Date(year, month - 1, day, hour, minute, 0, 0);
+}
+
+/**
+ * Whole calendar day difference (toDateStr - fromDateStr) in local time.
+ */
+export function diffCalendarDays(fromDateStr: string, toDateStr: string): number {
+  const from = parseLocalDate(fromDateStr).getTime();
+  const to = parseLocalDate(toDateStr).getTime();
+  return Math.round((to - from) / (1000 * 60 * 60 * 24));
+}
+
 export function addDays(dateStr: string, days: number): string {
   const date = parseLocalDate(dateStr);
   date.setDate(date.getDate() + days);

@@ -135,6 +135,11 @@ export default function ActivityScreen() {
   useFocusEffect(
     useCallback(() => {
       loadActivities();
+      return () => {
+        setSelectedActivity(null);
+        setIsDetailModalVisible(false);
+        setIsPayModalVisible(false);
+      };
     }, [loadActivities]),
   );
 

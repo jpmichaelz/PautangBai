@@ -12,6 +12,7 @@ export interface EnqueueParams {
 
 export type EnqueueListener = (db: SQLiteDatabase) => void;
 let enqueueListener: EnqueueListener | null = null;
+const mutationListeners = new Set<EnqueueListener>();
 
 export const outboxHelper = {
   /**
@@ -19,6 +20,17 @@ export const outboxHelper = {
    */
   setEnqueueListener(listener: EnqueueListener | null): void {
     enqueueListener = listener;
+  },
+
+  /**
+   * Subscribe an additional listener invoked on every local DB mutation
+   * (active in both offline/guest mode and authenticated mode).
+   */
+  addMutationListener(listener: EnqueueListener): () => void {
+    mutationListeners.add(listener);
+    return () => {
+      mutationListeners.delete(listener);
+    };
   },
 
   /**
@@ -72,6 +84,14 @@ export const outboxHelper = {
         enqueueListener(db);
       } catch (err) {
         console.warn('EnqueueListener execution error:', err);
+      }
+    }
+
+    for (const listener of mutationListeners) {
+      try {
+        listener(db);
+      } catch (err) {
+        console.warn('MutationListener execution error:', err);
       }
     }
 

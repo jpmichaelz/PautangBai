@@ -4,6 +4,12 @@ import type { FrogMood } from "@/components/frog";
 import { loanHelper } from "@/db-helpers/loans";
 import { generateUUID } from "@/services/uuid";
 import {
+  getNotificationPermissionStatus,
+  getNotificationPreferences,
+  requestNotificationPermissions,
+  scheduleNotificationReconcile,
+} from "@/services/notifications/notificationService";
+import {
   getLocalDateString,
   addDays,
   addWeeks,
@@ -230,6 +236,26 @@ export async function saveUtang(
     status: "active",
     server_version: null,
   });
+
+  if (savedLoan.due_date) {
+    // Non-blocking: if user hasn't been prompted for reminder permission yet, ask politely once
+    void (async () => {
+      try {
+        const [prefs, perm] = await Promise.all([
+          getNotificationPreferences(db),
+          getNotificationPermissionStatus(),
+        ]);
+        if (prefs.enabled && perm.status === "undetermined" && perm.canAskAgain) {
+          const res = await requestNotificationPermissions();
+          if (res.granted) {
+            scheduleNotificationReconcile(db, 100);
+          }
+        }
+      } catch {
+        // Non-fatal: loan is already safely persisted in SQLite
+      }
+    })();
+  }
 
   return { ok: true, loan: savedLoan };
 }
